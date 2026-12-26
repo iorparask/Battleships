@@ -1448,6 +1448,10 @@ kbd {
   animation: ship-surface 0.45s ease-out both;
 }
 
+.placed-ship--dragging {
+  opacity: 0 !important;
+}
+
 .placed-ship--cant-rotate {
   animation: cant-rotate-shake 0.28s ease-in-out;
 }
@@ -2370,15 +2374,23 @@ body[data-theme="white"] .history-pill--hit {
    ========================================================================== */
 @media (orientation: portrait) and (max-width: 900px) {
   :root {
-    --cell-size: clamp(23px, min(calc((100vw - 36px) / 11.15), calc((100dvh - 178px) / 21.3)), 39px);
-    --header-size: clamp(16px, calc(var(--cell-size) * 0.52), 21px);
+    --cell-size: clamp(
+      21px,
+      min(
+        calc((100vw - 36px) / 11.15),
+        calc((var(--app-vh, 100dvh) - 246px) / 21.15)
+      ),
+      38px
+    );
+    --header-size: clamp(15px, calc(var(--cell-size) * 0.52), 20px);
     --dock-ship-h: 22px;
   }
 
   html,
   body {
-    height: 100dvh;
-    min-height: 100dvh;
+    height: var(--app-vh, 100dvh);
+    min-height: var(--app-vh, 100dvh);
+    max-height: var(--app-vh, 100dvh);
     overflow: hidden;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
@@ -2392,13 +2404,16 @@ body[data-theme="white"] .history-pill--hit {
 
   .stage {
     flex: 1;
-    height: 100dvh;
+    height: var(--app-vh, 100dvh);
     width: 100%;
     flex-direction: column;
-    justify-content: space-between;
+    justify-content: space-evenly;
     align-items: center;
     gap: 4px;
-    padding: max(4px, env(safe-area-inset-top)) 6px max(4px, env(safe-area-inset-bottom));
+    padding:
+      max(4px, env(safe-area-inset-top))
+      6px
+      max(12px, calc(env(safe-area-inset-bottom) + 6px));
   }
 
   .lane {
@@ -2524,27 +2539,33 @@ body[data-theme="white"] .history-pill--hit {
     padding-top: 1px;
   }
 
+  /* Stack ship name above its peg dots so Man-of-War never wraps and dots never clip */
   .fleet-chip {
-    flex: 0 1 auto;
+    flex: 1 1 0;
     min-width: 0;
-    padding: 2px 4px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 2px 3px;
     font-size: 8.8px;
+    line-height: 1.1;
+    white-space: nowrap;
     gap: 2.5px;
     border-radius: 5px;
   }
 
   .chip-dots {
-    gap: 1.5px;
+    gap: 2px;
   }
 
   .chip-dot {
-    width: 4px;
-    height: 4px;
+    width: 4.5px;
+    height: 4.5px;
   }
 
   /* Deployment phase (player holds the phone right-side-up in their hands) */
   body.phase-deploy {
-    --cell-size: clamp(25px, min(calc((100vw - 36px) / 11.15), calc((48dvh - 30px) / 10.65)), 37px);
+    --cell-size: clamp(24px, min(calc((100vw - 36px) / 11.15), calc((var(--app-vh, 100dvh) * 0.46 - 24px) / 10.65)), 36px);
   }
 
   body.phase-deploy .stage {

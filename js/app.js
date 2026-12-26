@@ -4,7 +4,7 @@
   const { Rules, Placement, State, AI, ShipsSVG, Audio, CannonFX } = global.Battleship;
   const { PHASES } = State;
 
-  const APP_VERSION = '20261226.9';
+  const APP_VERSION = '20261226.10';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -404,7 +404,20 @@
   }
 
   function syncViewportLayoutClasses() {
-    document.body.classList.toggle('mobile-portrait', isMobilePortrait());
+    const mobile = isMobilePortrait();
+    document.body.classList.toggle('mobile-portrait', mobile);
+    if (mobile) {
+      const vvH =
+        window.visualViewport && window.visualViewport.height
+          ? window.visualViewport.height
+          : window.innerHeight;
+      const safeH = Math.floor(Math.min(window.innerHeight || vvH, vvH));
+      if (safeH > 0) {
+        document.documentElement.style.setProperty('--app-vh', `${safeH}px`);
+      }
+    } else {
+      document.documentElement.style.removeProperty('--app-vh');
+    }
   }
 
   function syncSetupCollapsibles() {
@@ -1502,6 +1515,7 @@
         touchDrag = {
           playerId,
           ship: { ...existing },
+          shipEl: els.shipsLayers[playerId].querySelector(`[data-ship-id="${existing.shipId}"]`),
           startedOnRotateBtn: Boolean(rotBtn),
           startX: touch.clientX,
           startY: touch.clientY,
@@ -1530,10 +1544,11 @@
           dragShipId = touchDrag.ship.shipId;
           activeDraft.removeShip(touchDrag.ship.shipId);
           activeDraft.setOrientation(touchDrag.ship.orientation);
-          renderShipsOnBoard(playerId, activeDraft.getPlacements(), {
-            highlightSunk: false,
-            showRotateHandles: true
-          });
+          // Hide the original ship element via CSS instead of removing it from the DOM:
+          // removing the ↻ button mid-gesture orphans touchmove/touchend events in Chromium!
+          if (touchDrag.shipEl) {
+            touchDrag.shipEl.classList.add('placed-ship--dragging');
+          }
           syncDockHighlightInPlace(touchDrag.ship.shipId, 'Moving');
         }
 
@@ -1579,6 +1594,7 @@
       hoverCoord = null;
 
       if (td.moved) {
+        if (td.shipEl) td.shipEl.classList.remove('placed-ship--dragging');
         // Suppress synthetic click after dragging off the ↻ button so it doesn't rotate on release
         suppressRotateClickUntil = Date.now() + 400;
         const res = activeDraft.tryPlace(
@@ -1950,6 +1966,16 @@
       syncSetupCollapsibles();
       cannonFX.resize();
       renderAll();
+    });
+  }
+
+  window.addEventListener('resize', () => {
+    syncViewportLayoutClasses();
+  });
+
+  if (window.visualViewport && window.visualViewport.addEventListener) {
+    window.visualViewport.addEventListener('resize', () => {
+      syncViewportLayoutClasses();
     });
   }
 
