@@ -4,7 +4,7 @@
   const { Rules, Placement, State, AI, ShipsSVG, Audio, CannonFX } = global.Battleship;
   const { PHASES } = State;
 
-  const APP_VERSION = '20261226.12';
+  const APP_VERSION = '20261226.13';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -686,14 +686,20 @@
 
     strip.innerHTML = '';
     shipsSource.forEach((ship) => {
-      const chip = document.createElement('div');
-      chip.className = 'fleet-chip' + (ship.sunk ? ' fleet-chip--sunk' : '');
-      let dots = '';
-      for (let i = 0; i < ship.length; i++) {
-        dots += '<span class="chip-dot"></span>';
-      }
-      chip.innerHTML = `<span>${shipDisplayName(ship.shipId)}</span><span class="chip-dots">${dots}</span>`;
-      strip.appendChild(chip);
+      const sName = shipDisplayName(ship.shipId);
+      const isSunk = Boolean(ship.sunk);
+      const item = document.createElement('div');
+      item.className = 'fleet-rail-item' + (isSunk ? ' fleet-rail-item--sunk' : '');
+      // Partition total Y-axis height strictly proportional to each ship's length (5+4+3+3+2 = 17)
+      item.style.flex = `${ship.length} 1 0%`;
+      item.title = `${sName} (${ship.length} squares) — ${isSunk ? 'Sunk' : 'Afloat'}`;
+      item.setAttribute('aria-label', item.title);
+      item.innerHTML = ShipsSVG.getShipSVG(ship.shipId, ship.length, 'V', {
+        sunk: isSunk,
+        mini: true,
+        style: activeFleetStyle
+      });
+      strip.appendChild(item);
     });
   }
 

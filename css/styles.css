@@ -96,9 +96,10 @@
   --kbd-bg: rgba(0, 0, 0, 0.35);
   --kbd-border: rgba(255, 255, 255, 0.25);
 
-  /* Responsive square cell sizing: fills ~80-85% of screen estate (~10% padding around) with zero vertical scrolling */
-  --cell-size: clamp(32px, min(calc((90vw - 140px) / 21.2), calc((86vh - 180px) / 10.6)), 96px);
-  --header-size: clamp(22px, calc(var(--cell-size) * 0.52), 42px);
+  /* Responsive square cell sizing: larger boards now that fleet indicators sit vertically beside the Y-axis */
+  --cell-size: clamp(34px, min(calc((92vw - 125px) / 22.3), calc((89vh - 135px) / 10.55)), 98px);
+  --header-size: clamp(22px, calc(var(--cell-size) * 0.5), 40px);
+  --fleet-rail-w: clamp(22px, calc(var(--cell-size) * 0.62), 48px);
   --dock-ship-h: clamp(26px, calc(var(--cell-size) * 0.55), 42px);
 }
 
@@ -1298,10 +1299,12 @@ kbd {
   padding-left: 2px;
   align-items: center;
   justify-items: center;
+  align-self: flex-start;
 }
 
 .board-body {
   display: flex;
+  align-items: flex-start;
 }
 
 .row-headers {
@@ -1658,55 +1661,67 @@ kbd {
   100% { transform: scale(1); opacity: 1; }
 }
 
-/* ---------- Fleet Status Strip ---------- */
+/* ---------- Vertical Side Fleet Graphic Rail (Exact Board Y-Axis Height) ---------- */
 
-.fleet-strip {
+.fleet-sidebar {
+  width: var(--fleet-rail-w);
+  height: calc(var(--cell-size) * 10 + 4px);
+  margin-left: clamp(5px, calc(var(--cell-size) * 0.14), 10px);
+  padding: 2px 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: clamp(5px, 0.5vw, 9px);
+  flex-direction: column;
   justify-content: space-between;
-  padding-top: 2px;
+  align-items: center;
+  gap: clamp(3px, calc(var(--cell-size) * 0.08), 6px);
+  flex-shrink: 0;
 }
 
-.fleet-chip {
+body.phase-deploy .fleet-sidebar {
+  display: none;
+}
+
+.fleet-rail-item {
+  position: relative;
+  width: 100%;
+  min-height: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: clamp(3px, 0.4vh, 6px) clamp(7px, 0.65vw, 12px);
-  border-radius: 7px;
+  justify-content: center;
+  padding: 1px;
+  border-radius: 6px;
   background: var(--chip-bg);
   border: 1px solid var(--chip-border);
-  font-size: clamp(11.5px, calc(var(--cell-size) * 0.2), 15px);
-  font-weight: 600;
-  color: var(--chip-text);
+  transition: opacity 0.25s ease, border-color 0.25s ease, background 0.25s ease;
 }
 
-.fleet-chip--sunk {
-  background: rgba(185, 28, 28, 0.25);
-  border-color: rgba(217, 43, 43, 0.72);
-  color: #dc2626;
-  text-decoration: line-through;
+.fleet-rail-item .ship-svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
 }
 
-body:not([data-theme="sky"]):not([data-theme="beige"]):not([data-theme="white"]) .fleet-chip--sunk {
-  background: rgba(122, 18, 18, 0.44);
-  color: #fca5a5;
+.fleet-rail-item--sunk {
+  background: rgba(153, 27, 27, 0.42);
+  border-color: rgba(239, 68, 68, 0.85);
 }
 
-.chip-dots {
-  display: inline-flex;
-  gap: 3px;
+.fleet-rail-item--sunk .ship-svg {
+  opacity: 0.45;
+  filter: grayscale(0.45) brightness(0.65) drop-shadow(0 0 4px rgba(239, 68, 68, 0.7));
 }
 
-.chip-dot {
-  width: clamp(6px, calc(var(--cell-size) * 0.13), 10px);
-  height: clamp(6px, calc(var(--cell-size) * 0.13), 10px);
-  border-radius: 50%;
-  background: var(--ship-light);
-}
-
-.fleet-chip--sunk .chip-dot {
-  background: var(--peg-red);
+.fleet-rail-item--sunk::after {
+  content: '✕';
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(11px, calc(var(--fleet-rail-w) * 0.58), 22px);
+  font-weight: 900;
+  color: #ff5c5c;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
 }
 
 /* ---------- Deployment Dock ---------- */
@@ -2374,15 +2389,17 @@ body[data-theme="white"] .history-pill--hit {
    ========================================================================== */
 @media (orientation: portrait) and (max-width: 900px) {
   :root {
+    /* Larger boards now that bottom fleet bars are replaced by the vertical side fleet rail */
     --cell-size: clamp(
-      21px,
+      23px,
       min(
-        calc((100vw - 36px) / 11.15),
-        calc((var(--app-vh, 100dvh) - 246px) / 21.15)
+        calc((100vw - 32px) / 11.35),
+        calc((var(--app-vh, 100dvh) - 178px) / 21.1)
       ),
-      38px
+      42px
     );
-    --header-size: clamp(15px, calc(var(--cell-size) * 0.52), 20px);
+    --header-size: clamp(15px, calc(var(--cell-size) * 0.5), 21px);
+    --fleet-rail-w: clamp(18px, calc(var(--cell-size) * 0.62), 26px);
     --dock-ship-h: 22px;
   }
 
@@ -2434,10 +2451,10 @@ body[data-theme="white"] .history-pill--hit {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    width: calc(var(--cell-size) * 10 + var(--header-size) * 2 + 24px);
-    max-width: calc(100vw - 12px);
-    min-height: 40px;
-    padding: 4px 10px;
+    width: calc(var(--cell-size) * 10 + var(--header-size) + var(--fleet-rail-w) + 30px);
+    max-width: calc(100vw - 10px);
+    min-height: 38px;
+    padding: 3px 10px;
     border-radius: 12px;
     background: var(--topbar-bg);
     border: 1.5px solid var(--brass);
@@ -2488,14 +2505,14 @@ body[data-theme="white"] .history-pill--hit {
     transform: rotate(180deg);
   }
 
-  /* Compact Sea Panel chrome with symmetrical left/right frame padding so both seas are dead-center */
+  /* Compact Sea Panel chrome sized around grid + left row-headers + right vertical fleet rail */
   .sea-panel {
-    width: calc(var(--cell-size) * 10 + var(--header-size) * 2 + 24px);
-    max-width: calc(100vw - 12px);
+    width: calc(var(--cell-size) * 10 + var(--header-size) + var(--fleet-rail-w) + 30px);
+    max-width: calc(100vw - 10px);
     align-items: center;
     margin: 0 auto;
-    gap: 4px;
-    padding: 5px 8px 5px;
+    gap: 3px;
+    padding: 5px 7px 6px;
     border-radius: 12px;
   }
 
@@ -2518,54 +2535,37 @@ body[data-theme="white"] .history-pill--hit {
     font-size: 11px;
   }
 
-  /* Balance the left row-header column with matching right padding so the 10x10 ocean is strictly centered
-     even when Player 2's board is rotated 180deg */
+  /* Left row-headers (~17px) + right vertical fleet rail (~21px) balance the 10x10 sea dead-center */
   .board-frame {
-    padding: 3px calc(var(--header-size) + 2px) 5px 2px;
+    padding: 3px 5px 5px 4px;
     border-radius: 8px;
     margin: 0 auto;
+  }
+
+  .fleet-sidebar {
+    margin-left: 5px;
+    gap: 3px;
+  }
+
+  .fleet-rail-item {
+    border-radius: 4px;
   }
 
   .coord-label {
     font-size: 10px;
   }
 
-  .fleet-strip {
-    width: 100%;
-    gap: 3px;
-    flex-wrap: nowrap;
-    justify-content: space-between;
-    overflow: hidden;
-    padding-top: 1px;
-  }
-
-  /* Stack ship name above its peg dots so Man-of-War never wraps and dots never clip */
-  .fleet-chip {
-    flex: 1 1 0;
-    min-width: 0;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 2px 2px 3px;
-    font-size: 8.8px;
-    line-height: 1.1;
-    white-space: nowrap;
-    gap: 2.5px;
-    border-radius: 5px;
-  }
-
-  .chip-dots {
-    gap: 2px;
-  }
-
-  .chip-dot {
-    width: 4.5px;
-    height: 4.5px;
-  }
-
-  /* Deployment phase (player holds the phone right-side-up in their hands) */
+  /* Deployment phase (player holds the phone right-side-up in their hands; rail hidden) */
   body.phase-deploy {
-    --cell-size: clamp(24px, min(calc((100vw - 36px) / 11.15), calc((var(--app-vh, 100dvh) * 0.46 - 24px) / 10.65)), 36px);
+    --cell-size: clamp(25px, min(calc((100vw - 36px) / 11.15), calc((var(--app-vh, 100dvh) * 0.49 - 20px) / 10.6)), 38px);
+  }
+
+  body.phase-deploy .sea-panel {
+    width: calc(var(--cell-size) * 10 + var(--header-size) * 2 + 22px);
+  }
+
+  body.phase-deploy .board-frame {
+    padding: 3px calc(var(--header-size) + 2px) 5px 2px;
   }
 
   body.phase-deploy .stage {
@@ -2594,10 +2594,6 @@ body[data-theme="white"] .history-pill--hit {
 
   body.phase-deploy.deploy-p2 #lane-1 {
     order: 2;
-  }
-
-  body.phase-deploy .sea-panel .fleet-strip {
-    display: none;
   }
 
   body.phase-deploy .sea-grid-wrap {
