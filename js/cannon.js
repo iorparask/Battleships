@@ -346,43 +346,21 @@
       ctx.translate(x, y);
       ctx.rotate(flightAngle);
 
-      // Bright glowing tracer / rocket-assist exhaust cone behind the shell
-      const flameLen = len * (0.52 + 0.18 * Math.sin(performance.now() * 0.04));
-      const flameGrad = ctx.createLinearGradient(-len * 0.45, 0, -len * 0.45 - flameLen, 0);
+      // Bright glowing tracer / base-bleed exhaust cone behind the shell
+      const flameLen = len * (0.48 + 0.16 * Math.sin(performance.now() * 0.04));
+      const flameGrad = ctx.createLinearGradient(-len * 0.46, 0, -len * 0.46 - flameLen, 0);
       flameGrad.addColorStop(0, 'rgba(255, 250, 210, 0.95)');
-      flameGrad.addColorStop(0.38, 'rgba(255, 148, 36, 0.85)');
+      flameGrad.addColorStop(0.38, 'rgba(255, 148, 36, 0.82)');
       flameGrad.addColorStop(1, 'rgba(235, 58, 22, 0)');
       ctx.fillStyle = flameGrad;
       ctx.beginPath();
-      ctx.moveTo(-len * 0.42, -halfW * 0.55);
-      ctx.lineTo(-len * 0.45 - flameLen, 0);
-      ctx.lineTo(-len * 0.42, halfW * 0.55);
+      ctx.moveTo(-len * 0.44, -halfW * 0.5);
+      ctx.lineTo(-len * 0.46 - flameLen, 0);
+      ctx.lineTo(-len * 0.44, halfW * 0.5);
       ctx.closePath();
       ctx.fill();
 
-      // Swept rear stabilizing tail fins
-      ctx.fillStyle = '#36414C';
-      ctx.strokeStyle = '#14191F';
-      ctx.lineWidth = Math.max(1, shellRadius * 0.07);
-      ctx.beginPath();
-      ctx.moveTo(-len * 0.18, -halfW * 0.82);
-      ctx.lineTo(-len * 0.46, -halfW * 1.65);
-      ctx.lineTo(-len * 0.5, -halfW * 1.45);
-      ctx.lineTo(-len * 0.44, -halfW * 0.72);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(-len * 0.18, halfW * 0.82);
-      ctx.lineTo(-len * 0.46, halfW * 1.65);
-      ctx.lineTo(-len * 0.5, halfW * 1.45);
-      ctx.lineTo(-len * 0.44, halfW * 0.72);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Aerodynamic ogive warhead & steel casing body
+      // Finless spin-stabilized naval artillery shell (boat-tail base + ogive warhead)
       const bodyGrad = ctx.createLinearGradient(0, -halfW, 0, halfW);
       bodyGrad.addColorStop(0, '#788898');
       bodyGrad.addColorStop(0.28, '#C8D4E0');
@@ -390,11 +368,13 @@
       bodyGrad.addColorStop(1, '#1E252D');
 
       ctx.beginPath();
-      ctx.moveTo(-len * 0.45, -halfW * 0.85);
+      ctx.moveTo(-len * 0.46, -halfW * 0.72); // Tapered boat-tail rear
+      ctx.lineTo(-len * 0.34, -halfW);
       ctx.lineTo(len * 0.12, -halfW);
       ctx.quadraticCurveTo(len * 0.42, -halfW * 0.85, len * 0.62, 0); // Pointed ogive nose
       ctx.quadraticCurveTo(len * 0.42, halfW * 0.85, len * 0.12, halfW);
-      ctx.lineTo(-len * 0.45, halfW * 0.85);
+      ctx.lineTo(-len * 0.34, halfW);
+      ctx.lineTo(-len * 0.46, halfW * 0.72);
       ctx.closePath();
       ctx.fillStyle = bodyGrad;
       ctx.fill();
