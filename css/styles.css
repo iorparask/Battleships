@@ -1026,6 +1026,65 @@ kbd {
   height: 16px;
 }
 
+/* Collapsible sections inside Match Setup (open on desktop, collapsed by default on mobile) */
+.setup-collapsible {
+  border-radius: 11px;
+  background: var(--surface-inset);
+  border: 1px solid var(--btn-ghost-border);
+  overflow: hidden;
+}
+
+.setup-collapsible-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  cursor: pointer;
+  font-size: clamp(12.5px, 0.95vw, 15px);
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.setup-collapsible-summary::-webkit-details-marker {
+  display: none;
+}
+
+.setup-collapsible-title::before {
+  content: '▸';
+  display: inline-block;
+  margin-right: 7px;
+  color: var(--brass);
+  transition: transform 0.16s ease;
+}
+
+.setup-collapsible[open] .setup-collapsible-title::before {
+  transform: rotate(90deg);
+}
+
+.setup-collapsible-meta {
+  font-size: clamp(11px, 0.82vw, 13px);
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 58%;
+}
+
+.setup-collapsible .setup-options {
+  border: none;
+  border-top: 1px solid var(--btn-ghost-border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.setup-theme-picker--inside {
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--btn-ghost-border);
+}
+
 /* Game Mode & CPU Difficulty Selectors */
 .mode-selector {
   display: grid;
@@ -1699,6 +1758,10 @@ body:not([data-theme="sky"]):not([data-theme="beige"]):not([data-theme="white"])
   color: var(--panel-muted);
 }
 
+.dock-hint--mobile {
+  display: none;
+}
+
 .dock-controls-row {
   display: flex;
   flex-wrap: wrap;
@@ -2307,8 +2370,8 @@ body[data-theme="white"] .history-pill--hit {
    ========================================================================== */
 @media (orientation: portrait) and (max-width: 900px) {
   :root {
-    --cell-size: clamp(24px, min(calc((100vw - 30px) / 10.65), calc((100dvh - 178px) / 21.3)), 40px);
-    --header-size: clamp(16px, calc(var(--cell-size) * 0.54), 22px);
+    --cell-size: clamp(23px, min(calc((100vw - 36px) / 11.15), calc((100dvh - 178px) / 21.3)), 39px);
+    --header-size: clamp(16px, calc(var(--cell-size) * 0.52), 21px);
     --dock-ship-h: 22px;
   }
 
@@ -2340,7 +2403,9 @@ body[data-theme="white"] .history-pill--hit {
 
   .lane {
     width: 100%;
+    display: flex;
     justify-content: center;
+    align-items: center;
   }
 
   /* Player 2's Sea sits at the TOP, center bar in the MIDDLE, Player 1's Sea at the BOTTOM */
@@ -2354,8 +2419,8 @@ body[data-theme="white"] .history-pill--hit {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    width: 100%;
-    max-width: calc(var(--cell-size) * 10 + var(--header-size) + 26px);
+    width: calc(var(--cell-size) * 10 + var(--header-size) * 2 + 24px);
+    max-width: calc(100vw - 12px);
     min-height: 40px;
     padding: 4px 10px;
     border-radius: 12px;
@@ -2408,14 +2473,19 @@ body[data-theme="white"] .history-pill--hit {
     transform: rotate(180deg);
   }
 
-  /* Compact Sea Panel chrome for vertical dual-sea fit */
+  /* Compact Sea Panel chrome with symmetrical left/right frame padding so both seas are dead-center */
   .sea-panel {
+    width: calc(var(--cell-size) * 10 + var(--header-size) * 2 + 24px);
+    max-width: calc(100vw - 12px);
+    align-items: center;
+    margin: 0 auto;
     gap: 4px;
     padding: 5px 8px 5px;
     border-radius: 12px;
   }
 
   .sea-panel-header {
+    width: 100%;
     gap: 6px;
     padding: 0 2px;
   }
@@ -2433,9 +2503,12 @@ body[data-theme="white"] .history-pill--hit {
     font-size: 11px;
   }
 
+  /* Balance the left row-header column with matching right padding so the 10x10 ocean is strictly centered
+     even when Player 2's board is rotated 180deg */
   .board-frame {
-    padding: 3px 5px 5px 2px;
+    padding: 3px calc(var(--header-size) + 2px) 5px 2px;
     border-radius: 8px;
+    margin: 0 auto;
   }
 
   .coord-label {
@@ -2443,33 +2516,41 @@ body[data-theme="white"] .history-pill--hit {
   }
 
   .fleet-strip {
+    width: 100%;
     gap: 3px;
     flex-wrap: nowrap;
+    justify-content: space-between;
     overflow: hidden;
     padding-top: 1px;
   }
 
   .fleet-chip {
+    flex: 0 1 auto;
+    min-width: 0;
     padding: 2px 4px;
-    font-size: 9.5px;
-    gap: 3px;
+    font-size: 8.8px;
+    gap: 2.5px;
     border-radius: 5px;
   }
 
+  .chip-dots {
+    gap: 1.5px;
+  }
+
   .chip-dot {
-    width: 4.5px;
-    height: 4.5px;
+    width: 4px;
+    height: 4px;
   }
 
   /* Deployment phase (player holds the phone right-side-up in their hands) */
   body.phase-deploy {
-    --cell-size: clamp(27px, min(calc((100vw - 34px) / 10.65), calc((54dvh - 46px) / 10.65)), 39px);
+    --cell-size: clamp(25px, min(calc((100vw - 36px) / 11.15), calc((48dvh - 30px) / 10.65)), 37px);
   }
 
   body.phase-deploy .stage {
-    justify-content: flex-start;
+    justify-content: center;
     gap: 8px;
-    padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+    padding: max(6px, env(safe-area-inset-top)) 6px max(6px, env(safe-area-inset-bottom));
     overflow-y: auto;
   }
 
@@ -2490,6 +2571,10 @@ body[data-theme="white"] .history-pill--hit {
     order: 2;
   }
 
+  body.phase-deploy .sea-panel .fleet-strip {
+    display: none;
+  }
+
   body.phase-deploy .sea-grid-wrap {
     touch-action: none;
   }
@@ -2499,31 +2584,38 @@ body[data-theme="white"] .history-pill--hit {
     display: flex;
   }
 
-  /* Compact mobile deployment dock */
+  /* Hide desktop keyboard instructions on mobile; show crisp 1-line touch hint */
+  .dock-hint--desktop {
+    display: none;
+  }
+
+  .dock-hint--mobile {
+    display: block;
+    font-size: 11.5px;
+    line-height: 1.3;
+  }
+
+  /* Compact mobile deployment dock sized so Confirm Fleet fits without scrolling */
   .deploy-dock {
-    width: 100%;
-    max-width: calc(var(--cell-size) * 10 + var(--header-size) + 26px);
-    padding: 10px 12px;
-    gap: 8px;
+    width: calc(var(--cell-size) * 10 + var(--header-size) * 2 + 24px);
+    max-width: calc(100vw - 12px);
+    padding: 9px 11px;
+    gap: 7px;
     border-radius: 12px;
   }
 
-  .dock-eyebrow {
-    font-size: 9.5px;
+  .dock-eyebrow,
+  .dock-rule-note {
+    display: none;
   }
 
   .dock-title {
-    font-size: 15px;
+    font-size: 14.5px;
   }
 
   .dock-count {
     font-size: 11px;
-    padding: 3px 8px;
-  }
-
-  .dock-hint {
-    font-size: 11.5px;
-    line-height: 1.35;
+    padding: 2px 8px;
   }
 
   .dock-controls-row {
@@ -2531,20 +2623,21 @@ body[data-theme="white"] .history-pill--hit {
   }
 
   .dock-controls-row .btn {
-    padding: 7px 8px;
+    padding: 6px 8px;
     font-size: 12px;
     min-width: 0;
   }
 
   .ship-dock-list {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 6px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
   }
 
   .dock-ship-item {
-    padding: 6px 8px;
-    gap: 6px;
+    padding: 5px 7px;
+    gap: 4px;
+    border-radius: 8px;
   }
 
   .dock-ship-meta {
@@ -2552,11 +2645,11 @@ body[data-theme="white"] .history-pill--hit {
   }
 
   .dock-ship-name {
-    font-size: 12px;
+    font-size: 11.5px;
   }
 
   .dock-ship-size {
-    font-size: 10px;
+    font-size: 9.5px;
   }
 
   .dock-ship-preview {
@@ -2568,23 +2661,43 @@ body[data-theme="white"] .history-pill--hit {
     min-width: 0;
   }
 
-  .dock-rule-note {
-    font-size: 10.5px;
+  .dock-footer {
+    margin-top: 2px;
+    gap: 4px;
   }
 
   .btn-lg {
-    padding: 10px 16px;
+    padding: 10px 14px;
     font-size: 14px;
   }
 
-  /* Modals & Popups fit mobile screens cleanly */
+  /* Modals & Popups fit mobile screens cleanly with zero scrolling needed on setup */
   .overlay {
     padding: 10px;
   }
 
   .modal-card {
-    padding: 18px 16px;
+    padding: 14px 15px;
     max-height: 94dvh;
+  }
+
+  .title-crest {
+    font-size: 32px;
+    margin-bottom: 2px;
+  }
+
+  .modal-heading {
+    font-size: 22px;
+    margin-bottom: 3px;
+  }
+
+  .modal-subtitle {
+    font-size: 12px;
+    margin-bottom: 12px;
+  }
+
+  .setup-form {
+    gap: 10px;
   }
 
   .setup-theme-grid {

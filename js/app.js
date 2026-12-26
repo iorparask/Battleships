@@ -4,7 +4,8 @@
   const { Rules, Placement, State, AI, ShipsSVG, Audio, CannonFX } = global.Battleship;
   const { PHASES } = State;
 
-  const APP_VERSION = '20261226.3';
+  const APP_VERSION = '20261226.4';
+  const THEME_STORAGE_KEY = 'battleships_theme_v2';
 
   const mobilePortraitMQ =
     typeof window.matchMedia === 'function'
@@ -19,8 +20,8 @@
   const cannonFX = CannonFX.createCannonController(document.getElementById('fx-canvas'));
 
   const THEMES = [
-    { id: 'navy', name: 'Deep Navy', swatch: 'linear-gradient(135deg, #1b4d7e 50%, #0a1929 50%)' },
     { id: 'classic', name: 'Classic Board', swatch: 'linear-gradient(135deg, #1f5aa6 50%, #c62d31 50%)' },
+    { id: 'navy', name: 'Deep Navy', swatch: 'linear-gradient(135deg, #1b4d7e 50%, #0a1929 50%)' },
     { id: 'sky', name: 'Light Blue', swatch: 'linear-gradient(135deg, #5ec1f7 50%, #dff1ff 50%)' },
     { id: 'orange', name: 'Orange', swatch: 'linear-gradient(135deg, #fb923c 50%, #3d200d 50%)' },
     { id: 'green', name: 'Green', swatch: 'linear-gradient(135deg, #34d399 50%, #103026 50%)' },
@@ -29,7 +30,7 @@
     { id: 'white', name: 'Sugar White', swatch: 'linear-gradient(135deg, #ffffff 55%, #4fa4e3 55%)' }
   ];
 
-  let activeTheme = 'navy';
+  let activeTheme = 'classic';
   let activeCannonStyle = 'classic';
   let selectedMode = 'pvp';
   let selectedDifficulty = 'medium';
@@ -37,7 +38,8 @@
   let focusedPlacedShipId = null;
   let hoverCoord = null; // { playerId, row, col }
   let dragShipId = null;
-  let touchDrag = null; // { playerId, ship, offsetRow, offsetCol, moved, lastRow, lastCol }
+  let touchDrag = null;
+  let suppressRotateClickUntil = 0;
   let aimedTarget = null; // { defenderId, row, col } when confirmToFire is enabled
   let sunkPopupTimer = null;
   let cpuTurnTimer = null;
@@ -163,6 +165,10 @@
     optNoTouching: document.getElementById('opt-no-touching'),
     optRandomFirst: document.getElementById('opt-random-first'),
     optConfirmFire: document.getElementById('opt-confirm-fire'),
+    detailsGameOptions: document.getElementById('details-game-options'),
+    detailsColorPalette: document.getElementById('details-color-palette'),
+    summaryGameOptions: document.getElementById('summary-game-options'),
+    summaryColorPalette: document.getElementById('summary-color-palette'),
 
     privacyCurtain: document.getElementById('privacy-curtain'),
     curtainEyebrow: document.getElementById('curtain-eyebrow'),
@@ -392,15 +398,37 @@
     document.body.classList.toggle('mobile-portrait', isMobilePortrait());
   }
 
-  function applyTheme(themeId) {
+  function syncSetupCollapsibles() {
+    const mobile = isMobilePortrait();
+    if (els.detailsGameOptions) els.detailsGameOptions.open = !mobile;
+    if (els.detailsColorPalette) els.detailsColorPalette.open = !mobile;
+  }
+
+  function updateSetupOptionSummary() {
+    if (!els.summaryGameOptions) return;
+    const active = [];
+    if (els.optBonusTurn && els.optBonusTurn.checked) active.push('Play again on Hit');
+    if (els.optNoTouching && els.optNoTouching.checked) active.push('No touching');
+    if (els.optRandomFirst && els.optRandomFirst.checked) active.push('Coin toss');
+    if (els.optConfirmFire && els.optConfirmFire.checked) active.push('Confirm fire');
+    els.summaryGameOptions.textContent =
+      active.length > 0 ? active.join(' • ') : 'Official Hasbro defaults';
+  }
+
+  function applyTheme(themeId, persist) {
     const found = THEMES.find((t) => t.id === themeId) || THEMES[0];
     activeTheme = found.id;
     document.body.dataset.theme = found.id;
     els.themeLabel.textContent = found.name;
-    try {
-      localStorage.setItem('battleships_theme', found.id);
-    } catch (_) {
-      // Ignore storage errors under file:// or private mode
+    if (els.summaryColorPalette) {
+      els.summaryColorPalette.textContent = found.name;
+    }
+    if (persist) {
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, found.id);
+      } catch (_) {
+        // Ignore storage errors under file:// or private mode
+      }
     }
     renderThemePickers();
   }
@@ -426,7 +454,7 @@
         <span class="theme-check">${isCurrent ? '✓' : ''}</span>
       `;
       opt.addEventListener('click', () => {
-        applyTheme(t.id);
+        applyTheme(t.id, true);
         els.themePopover.classList.add('hidden');
         els.btnTheme.setAttribute('aria-expanded', 'false');
       });
@@ -439,7 +467,7 @@
         chip.setAttribute('aria-checked', String(isCurrent));
         chip.className = 'setup-theme-chip' + (isCurrent ? ' setup-theme-chip--active' : '');
         chip.innerHTML = `<span class="theme-swatch" style="background:${t.swatch}"></span><span>${t.name}</span>`;
-        chip.addEventListener('click', () => applyTheme(t.id));
+        chip.addEventListener('click', () => applyTheme(t.id, true));
         return chip;
       };
 
@@ -451,16 +479,16 @@
   }
 
   function initTheme() {
-    let saved = 'navy';
+    let saved = 'classic';
     try {
-      const stored = localStorage.getItem('battleships_theme');
+      const stored = localStorage.getItem(THEME_STORAGE_KEY);
       if (stored && THEMES.some((t) => t.id === stored)) {
         saved = stored;
       }
     } catch (_) {
       // Ignore storage errors
     }
-    applyTheme(saved);
+    applyTheme(saved, false);
   }
 
   function applyCannonStyle(style) {
@@ -560,25 +588,10 @@
           rotBtn.addEventListener('click', (ev) => {
             ev.stopPropagation();
             ev.preventDefault();
+            if (Date.now() < suppressRotateClickUntil) return;
             if (!activeDraft) return;
-            focusedPlacedShipId = ship.shipId;
-            const res = activeDraft.rotateShipInPlace(ship.shipId);
-            if (res.ok) {
-              Audio.playRotate();
-              renderDeployState(playerId);
-            } else {
-              wrap.classList.remove('placed-ship--cant-rotate');
-              void wrap.offsetWidth;
-              wrap.classList.add('placed-ship--cant-rotate');
-            }
+            rotatePlacedShipWithFeedback(playerId, ship.shipId);
           });
-          rotBtn.addEventListener(
-            'touchstart',
-            (ev) => {
-              ev.stopPropagation();
-            },
-            { passive: true }
-          );
         }
       }
 
@@ -747,6 +760,23 @@
       ? 'Confirm Fleet & Start Battle →'
       : 'Confirm Fleet & Hide Ships →';
     els.btnConfirmFleet.disabled = !activeDraft.isComplete();
+  }
+
+  function rotatePlacedShipWithFeedback(playerId, shipId) {
+    if (!activeDraft) return;
+    focusedPlacedShipId = shipId;
+    const res = activeDraft.rotateShipInPlace(shipId);
+    if (res.ok) {
+      Audio.playRotate();
+      renderDeployState(playerId);
+    } else {
+      const wrap = els.shipsLayers[playerId].querySelector(`[data-ship-id="${shipId}"]`);
+      if (wrap) {
+        wrap.classList.remove('placed-ship--cant-rotate');
+        void wrap.offsetWidth;
+        wrap.classList.add('placed-ship--cant-rotate');
+      }
+    }
   }
 
   function renderDeployState(playerId) {
@@ -1239,8 +1269,11 @@
       }
     });
 
-    // Touch-drag repositioning of placed ships during mobile portrait deployment
-    cellsEl.addEventListener(
+    // Touch-drag repositioning on the entire grid wrapper (works even when drag starts on the ↻ button!)
+    const gridWrapEl = els.gridWraps[playerId];
+    const DRAG_THRESHOLD_PX = 10;
+
+    gridWrapEl.addEventListener(
       'touchstart',
       (ev) => {
         if (!isMobilePortrait() || !activeDraft) return;
@@ -1250,21 +1283,45 @@
         if (!isMyDeploy || ev.touches.length !== 1) return;
 
         const touch = ev.touches[0];
-        const el = document.elementFromPoint(touch.clientX, touch.clientY);
-        if (el && el.closest('.ship-rotate-btn')) return;
-        const cell = el ? el.closest('.sea-cell') : null;
-        if (!cell) return;
+        const gridRect = gridWrapEl.getBoundingClientRect();
+        const cellW = gridRect.width / Rules.BOARD_SIZE;
+        const cellH = gridRect.height / Rules.BOARD_SIZE;
+        const row = Math.max(
+          0,
+          Math.min(Rules.BOARD_SIZE - 1, Math.floor((touch.clientY - gridRect.top) / cellH))
+        );
+        const col = Math.max(
+          0,
+          Math.min(Rules.BOARD_SIZE - 1, Math.floor((touch.clientX - gridRect.left) / cellW))
+        );
 
-        const row = Number(cell.dataset.row);
-        const col = Number(cell.dataset.col);
-        const existing = activeDraft.getShipAt(row, col);
+        const rotBtn = ev.target && ev.target.closest ? ev.target.closest('.ship-rotate-btn') : null;
+        let existing = null;
+        if (rotBtn && rotBtn.dataset.rotateShip) {
+          existing =
+            activeDraft.getPlacements().find((p) => p.shipId === rotBtn.dataset.rotateShip) || null;
+        } else {
+          existing = activeDraft.getShipAt(row, col);
+        }
         if (!existing) return;
+
+        const offsetRow = Math.max(
+          0,
+          Math.min(existing.orientation === 'V' ? existing.length - 1 : 0, row - existing.row)
+        );
+        const offsetCol = Math.max(
+          0,
+          Math.min(existing.orientation === 'H' ? existing.length - 1 : 0, col - existing.col)
+        );
 
         touchDrag = {
           playerId,
           ship: { ...existing },
-          offsetRow: row - existing.row,
-          offsetCol: col - existing.col,
+          startedOnRotateBtn: Boolean(rotBtn),
+          startX: touch.clientX,
+          startY: touch.clientY,
+          offsetRow,
+          offsetCol,
           moved: false,
           lastValidRow: existing.row,
           lastValidCol: existing.col
@@ -1274,13 +1331,26 @@
       { passive: true }
     );
 
-    cellsEl.addEventListener(
+    gridWrapEl.addEventListener(
       'touchmove',
       (ev) => {
         if (!touchDrag || touchDrag.playerId !== playerId || !activeDraft) return;
         ev.preventDefault();
         const touch = ev.touches[0];
-        const gridRect = els.gridWraps[playerId].getBoundingClientRect();
+
+        if (!touchDrag.moved) {
+          const dist = Math.hypot(touch.clientX - touchDrag.startX, touch.clientY - touchDrag.startY);
+          if (dist < DRAG_THRESHOLD_PX) return;
+          touchDrag.moved = true;
+          activeDraft.removeShip(touchDrag.ship.shipId);
+          activeDraft.setOrientation(touchDrag.ship.orientation);
+          renderShipsOnBoard(playerId, activeDraft.getPlacements(), {
+            highlightSunk: false,
+            showRotateHandles: true
+          });
+        }
+
+        const gridRect = gridWrapEl.getBoundingClientRect();
         const cellW = gridRect.width / Rules.BOARD_SIZE;
         const cellH = gridRect.height / Rules.BOARD_SIZE;
         const rawRow = Math.floor((touch.clientY - gridRect.top) / cellH) - touchDrag.offsetRow;
@@ -1297,31 +1367,19 @@
         const clampedRow = Math.max(0, Math.min(maxR, rawRow));
         const clampedCol = Math.max(0, Math.min(maxC, rawCol));
 
-        if (!touchDrag.moved && (clampedRow !== touchDrag.ship.row || clampedCol !== touchDrag.ship.col)) {
-          touchDrag.moved = true;
-          activeDraft.removeShip(touchDrag.ship.shipId);
-          activeDraft.setOrientation(touchDrag.ship.orientation);
-          renderShipsOnBoard(playerId, activeDraft.getPlacements(), {
-            highlightSunk: false,
-            showRotateHandles: true
-          });
+        hoverCoord = { playerId, row: clampedRow, col: clampedCol };
+        dragShipId = touchDrag.ship.shipId;
+        const prev = activeDraft.preview(
+          clampedRow,
+          clampedCol,
+          touchDrag.ship.shipId,
+          touchDrag.ship.orientation
+        );
+        if (prev && prev.valid) {
+          touchDrag.lastValidRow = clampedRow;
+          touchDrag.lastValidCol = clampedCol;
         }
-
-        if (touchDrag.moved) {
-          hoverCoord = { playerId, row: clampedRow, col: clampedCol };
-          dragShipId = touchDrag.ship.shipId;
-          const prev = activeDraft.preview(
-            clampedRow,
-            clampedCol,
-            touchDrag.ship.shipId,
-            touchDrag.ship.orientation
-          );
-          if (prev && prev.valid) {
-            touchDrag.lastValidRow = clampedRow;
-            touchDrag.lastValidCol = clampedCol;
-          }
-          renderGhostPreview();
-        }
+        renderGhostPreview();
       },
       { passive: false }
     );
@@ -1334,6 +1392,8 @@
       hoverCoord = null;
 
       if (td.moved) {
+        // Suppress synthetic click after dragging off the ↻ button so it doesn't rotate on release
+        suppressRotateClickUntil = Date.now() + 400;
         const res = activeDraft.tryPlace(
           td.lastValidRow,
           td.lastValidCol,
@@ -1346,11 +1406,14 @@
         focusedPlacedShipId = td.ship.shipId;
         Audio.playPlace();
         renderDeployState(playerId);
+      } else if (td.startedOnRotateBtn) {
+        suppressRotateClickUntil = Date.now() + 400;
+        rotatePlacedShipWithFeedback(playerId, td.ship.shipId);
       }
     };
 
-    cellsEl.addEventListener('touchend', finishTouchDrag);
-    cellsEl.addEventListener('touchcancel', finishTouchDrag);
+    gridWrapEl.addEventListener('touchend', finishTouchDrag);
+    gridWrapEl.addEventListener('touchcancel', finishTouchDrag);
 
     // Drag-and-drop placement from the ship dock
     cellsEl.addEventListener('dragover', (ev) => {
@@ -1669,9 +1732,14 @@
     });
   }
 
+  [els.optBonusTurn, els.optNoTouching, els.optRandomFirst, els.optConfirmFire].forEach((input) => {
+    if (input) input.addEventListener('change', updateSetupOptionSummary);
+  });
+
   if (mobilePortraitMQ && mobilePortraitMQ.addEventListener) {
     mobilePortraitMQ.addEventListener('change', () => {
       syncViewportLayoutClasses();
+      syncSetupCollapsibles();
       cannonFX.resize();
       renderAll();
     });
@@ -1700,6 +1768,7 @@
     activeDraft = null;
     hoverCoord = null;
     game.returnToTitle();
+    syncSetupCollapsibles();
     renderAll();
   });
 
@@ -1723,6 +1792,7 @@
     activeDraft = null;
     hoverCoord = null;
     game.returnToTitle();
+    syncSetupCollapsibles();
     renderAll();
   });
 
@@ -1731,11 +1801,13 @@
     els.appVersion.textContent = APP_VERSION;
   }
   syncViewportLayoutClasses();
+  syncSetupCollapsibles();
   buildBoardDOM(1);
   buildBoardDOM(2);
   bindSeaEvents(1);
   bindSeaEvents(2);
   syncModeUI();
+  updateSetupOptionSummary();
   initTheme();
   initCannonStyle();
   syncSoundButton();

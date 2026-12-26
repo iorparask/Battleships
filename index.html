@@ -141,8 +141,11 @@
         <span class="dock-count" id="dock-placed-count">0 / 5 Placed</span>
       </div>
 
-      <p class="dock-hint">
+      <p class="dock-hint dock-hint--desktop">
         Click or drag a ship onto your sea. Press <kbd>H</kbd> (horizontal), <kbd>V</kbd> (vertical), <kbd>R</kbd>, or <strong>right-click</strong> to rotate. Click any placed ship to move it, or let the CPU randomize.
+      </p>
+      <p class="dock-hint dock-hint--mobile">
+        Drag ships to move • Tap <strong>↻</strong> on a ship to rotate
       </p>
 
       <div class="dock-controls-row">
@@ -191,7 +194,7 @@
   <!-- Title / Match Setup Modal -->
   <div id="title-overlay" class="overlay">
     <div class="modal-card modal-title">
-      <span id="app-version" class="setup-version" title="Version (YYYYMMDD.changeset)">20261226.3</span>
+      <span id="app-version" class="setup-version" title="Version (YYYYMMDD.changeset)">20261226.4</span>
       <div class="title-crest">⚓</div>
       <h1 class="modal-heading">BATTLESHIPS</h1>
       <p class="modal-subtitle">Traditional 10×10 Two-Player Same-Laptop Edition</p>
@@ -235,39 +238,45 @@
           </label>
         </div>
 
-        <div class="setup-options">
-          <label class="toggle-row">
-            <input id="opt-bonus-turn" type="checkbox" />
-            <span>
-              <strong>Play again on Hit</strong>
-              <small>House rule: scoring a hit grants another shot (unchecked = Official Hasbro 1 shot/turn)</small>
-            </span>
-          </label>
+        <details id="details-game-options" class="setup-collapsible" open>
+          <summary class="setup-collapsible-summary">
+            <span class="setup-collapsible-title">Game Options</span>
+            <span id="summary-game-options" class="setup-collapsible-meta">Play again on Hit</span>
+          </summary>
+          <div class="setup-options">
+            <label class="toggle-row">
+              <input id="opt-bonus-turn" type="checkbox" checked />
+              <span>
+                <strong>Play again on Hit</strong>
+                <small>Scoring a hit grants another shot (unchecked = Official Hasbro 1 shot/turn)</small>
+              </span>
+            </label>
 
-          <label class="toggle-row">
-            <input id="opt-no-touching" type="checkbox" />
-            <span>
-              <strong>No touching ships</strong>
-              <small>House rule: require a 1-square water gap around ships (unchecked = Official Hasbro)</small>
-            </span>
-          </label>
+            <label class="toggle-row">
+              <input id="opt-no-touching" type="checkbox" />
+              <span>
+                <strong>No touching ships</strong>
+                <small>House rule: require a 1-square water gap around ships (unchecked = Official Hasbro)</small>
+              </span>
+            </label>
 
-          <label class="toggle-row">
-            <input id="opt-random-first" type="checkbox" />
-            <span>
-              <strong>Coin toss for first turn</strong>
-              <small>Randomly choose whether Player 1 or Player 2 fires first</small>
-            </span>
-          </label>
+            <label class="toggle-row">
+              <input id="opt-random-first" type="checkbox" />
+              <span>
+                <strong>Coin toss for first turn</strong>
+                <small>Randomly choose whether Player 1 or Player 2 fires first</small>
+              </span>
+            </label>
 
-          <label class="toggle-row">
-            <input id="opt-confirm-fire" type="checkbox" />
-            <span>
-              <strong>Confirm before firing</strong>
-              <small>Tap once to aim, then tap again or press FIRE (unchecked = direct tap to fire)</small>
-            </span>
-          </label>
-        </div>
+            <label class="toggle-row">
+              <input id="opt-confirm-fire" type="checkbox" />
+              <span>
+                <strong>Confirm before firing</strong>
+                <small>Tap once to aim, then tap again or press FIRE (unchecked = direct tap to fire)</small>
+              </span>
+            </label>
+          </div>
+        </details>
 
         <div class="setup-theme-picker">
           <span class="setup-theme-label">Cannon Graphic</span>
@@ -281,10 +290,15 @@
           </div>
         </div>
 
-        <div class="setup-theme-picker">
-          <span class="setup-theme-label">Color Palette</span>
-          <div id="setup-theme-grid" class="setup-theme-grid" role="radiogroup" aria-label="Color palette selection"></div>
-        </div>
+        <details id="details-color-palette" class="setup-collapsible" open>
+          <summary class="setup-collapsible-summary">
+            <span class="setup-collapsible-title">Color Palette</span>
+            <span id="summary-color-palette" class="setup-collapsible-meta">Classic Board</span>
+          </summary>
+          <div class="setup-theme-picker setup-theme-picker--inside">
+            <div id="setup-theme-grid" class="setup-theme-grid" role="radiogroup" aria-label="Color palette selection"></div>
+          </div>
+        </details>
 
         <div class="setup-fleet-preview">
           <span>Official 5-Ship Fleet (17 squares):</span>
