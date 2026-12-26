@@ -1440,7 +1440,7 @@ kbd {
 
 .placed-ship {
   position: absolute;
-  padding: 2px;
+  padding: 0.5px;
   transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
@@ -1616,7 +1616,7 @@ kbd {
 
 .ghost-ship {
   position: absolute;
-  padding: 2px;
+  padding: 0.5px;
   opacity: 0.78;
 }
 
