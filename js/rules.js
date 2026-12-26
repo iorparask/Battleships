@@ -16,8 +16,33 @@
 
   const TOTAL_SHIP_CELLS = FLEET.reduce((sum, s) => sum + s.length, 0);
 
+  // Era-specific display names mapped to the 5 official fleet slots (5, 4, 3, 3, 2)
+  const ERA_SHIP_NAMES = Object.freeze({
+    modern: Object.freeze({
+      carrier: 'Carrier',
+      battleship: 'Battleship',
+      cruiser: 'Cruiser',
+      submarine: 'Submarine',
+      destroyer: 'Destroyer'
+    }),
+    classic: Object.freeze({
+      carrier: 'Man-of-War',
+      battleship: 'Frigate',
+      cruiser: 'Brigantine',
+      submarine: 'Nautilus',
+      destroyer: 'Schooner'
+    })
+  });
+
   function getShipSpec(shipId) {
     return FLEET.find((s) => s.id === shipId) || null;
+  }
+
+  function getShipName(shipId, era) {
+    const bucket = era === 'classic' ? ERA_SHIP_NAMES.classic : ERA_SHIP_NAMES.modern;
+    if (bucket[shipId]) return bucket[shipId];
+    const spec = getShipSpec(shipId);
+    return spec ? spec.name : shipId;
   }
 
   function isInBounds(row, col) {
@@ -122,8 +147,10 @@
     ROW_LABELS,
     COL_LABELS,
     FLEET,
+    ERA_SHIP_NAMES,
     TOTAL_SHIP_CELLS,
     getShipSpec,
+    getShipName,
     isInBounds,
     coordLabel,
     getShipCells,

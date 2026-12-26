@@ -4,8 +4,9 @@
   const { Rules, Placement, State, AI, ShipsSVG, Audio, CannonFX } = global.Battleship;
   const { PHASES } = State;
 
-  const APP_VERSION = '20261226.5';
+  const APP_VERSION = '20261226.6';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
+  const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
   const mobilePortraitMQ =
     typeof window.matchMedia === 'function'
@@ -31,7 +32,7 @@
   ];
 
   let activeTheme = 'classic';
-  let activeCannonStyle = 'classic';
+  let activeFleetStyle = 'classic'; // 'classic' (19th C. Sail + Cannon) | 'modern' (Steel Fleet + Turret)
   let selectedMode = 'pvp';
   let selectedDifficulty = 'medium';
   let activeDraft = null;
@@ -169,6 +170,8 @@
     detailsColorPalette: document.getElementById('details-color-palette'),
     summaryGameOptions: document.getElementById('summary-game-options'),
     summaryColorPalette: document.getElementById('summary-color-palette'),
+    setupFleetNames: document.getElementById('setup-fleet-names'),
+    rulesFleetNames: document.getElementById('rules-fleet-names'),
 
     privacyCurtain: document.getElementById('privacy-curtain'),
     curtainEyebrow: document.getElementById('curtain-eyebrow'),
@@ -253,17 +256,18 @@
 
   function showSunkPopup(attackerId, attackerName, defenderName, sunkShip, remainingShips) {
     hideSunkPopup();
-    els.sunkPopupTitle.textContent = `${defenderName}'s ${sunkShip.name} Sunk!`;
+    const sName = shipDisplayName(sunkShip.shipId);
+    els.sunkPopupTitle.textContent = `${defenderName}'s ${sName} Sunk!`;
     const remainText =
       remainingShips === 0
         ? 'Final enemy ship destroyed!'
         : `${defenderName} has ${remainingShips} ship${remainingShips === 1 ? '' : 's'} left afloat`;
-    els.sunkPopupSub.textContent = `${attackerName} sank the ${sunkShip.name} (${sunkShip.length} squares) • ${remainText}`;
+    els.sunkPopupSub.textContent = `${attackerName} sank the ${sName} (${sunkShip.length} squares) • ${remainText}`;
     els.sunkPopupShip.innerHTML = `<div style="width:calc(clamp(24px, 2.2vh, 32px) * ${sunkShip.length});height:100%;">${ShipsSVG.getShipSVG(
       sunkShip.shipId,
       sunkShip.length,
       'H',
-      { sunk: true, mini: true }
+      { sunk: true, mini: true, style: activeFleetStyle }
     )}</div>`;
     const flipForP2 = isMobilePortrait() && !game.isCpuMode() && attackerId === 2;
     els.sunkPopup.classList.toggle('sunk-popup--flipped', flipForP2);
@@ -495,32 +499,54 @@
     applyTheme(saved, false);
   }
 
-  function applyCannonStyle(style) {
-    activeCannonStyle = style === 'modern' ? 'modern' : 'classic';
-    cannonFX.setCannonStyle(activeCannonStyle);
-    try {
-      localStorage.setItem('battleships_cannon_style', activeCannonStyle);
-    } catch (_) {
-      // Ignore storage errors
+  function shipDisplayName(shipId) {
+    return Rules.getShipName(shipId, activeFleetStyle);
+  }
+
+  function updateEraFleetLabels() {
+    const formattedBullet = Rules.FLEET.map(
+      (s) => `${shipDisplayName(s.id)} (${s.length})`
+    ).join(' • ');
+    const formattedComma = Rules.FLEET.map(
+      (s) => `${shipDisplayName(s.id)} (${s.length})`
+    ).join(', ');
+    if (els.setupFleetNames) els.setupFleetNames.textContent = formattedBullet;
+    if (els.rulesFleetNames) els.rulesFleetNames.textContent = formattedComma;
+  }
+
+  function applyFleetStyle(style, persist) {
+    activeFleetStyle = style === 'modern' ? 'modern' : 'classic';
+    cannonFX.setCannonStyle(activeFleetStyle);
+    if (persist) {
+      try {
+        localStorage.setItem(ERA_STORAGE_KEY, activeFleetStyle);
+      } catch (_) {
+        // Ignore storage errors
+      }
     }
     document.querySelectorAll('.cannon-opt-btn').forEach((btn) => {
-      const isActive = btn.dataset.cannon === activeCannonStyle;
+      const isActive = btn.dataset.cannon === activeFleetStyle;
       btn.classList.toggle('cannon-opt-btn--active', isActive);
       btn.setAttribute('aria-checked', String(isActive));
     });
+    updateEraFleetLabels();
+    if (game.state.phase !== PHASES.TITLE) {
+      renderAll();
+    }
   }
 
-  function initCannonStyle() {
+  function initFleetStyle() {
     let saved = 'classic';
     try {
-      const stored = localStorage.getItem('battleships_cannon_style');
+      const stored =
+        localStorage.getItem(ERA_STORAGE_KEY) || localStorage.getItem('battleships_cannon_style');
       if (stored === 'modern' || stored === 'classic') {
         saved = stored;
       }
     } catch (_) {
       // Ignore storage errors
     }
-    applyCannonStyle(saved);
+    applyFleetStyle(saved, false);
   }
 
   function clearBoardVisuals(playerId) {
@@ -550,9 +576,10 @@
 
     for (let i = 0; i < shipList.length; i++) {
       const ship = shipList[i];
+      const sName = shipDisplayName(ship.shipId);
       const isSunk = Boolean(ship.sunk);
       const isFocused = showRotateHandles && focusedPlacedShipId === ship.shipId;
-      const sig = `${ship.row},${ship.col},${ship.orientation},${isSunk && highlightSunk},${showRotateHandles},${isFocused}`;
+      const sig = `${ship.row},${ship.col},${ship.orientation},${isSunk && highlightSunk},${showRotateHandles},${isFocused},${activeFleetStyle}`;
       const existing = layer.querySelector(`[data-ship-id="${ship.shipId}"]`);
 
       if (existing && existing.dataset.sig === sig) {
@@ -574,14 +601,13 @@
       if (showRotateHandles) {
         rotateMarkup = `<button type="button" class="ship-rotate-btn${
           isFocused ? ' ship-rotate-btn--focused' : ''
-        }" data-rotate-ship="${ship.shipId}" title="Rotate ${ship.name}" aria-label="Rotate ${
-          ship.name
-        }">↻</button>`;
+        }" data-rotate-ship="${ship.shipId}" title="Rotate ${sName}" aria-label="Rotate ${sName}">↻</button>`;
       }
 
       wrap.innerHTML =
         ShipsSVG.getShipSVG(ship.shipId, ship.length, ship.orientation, {
-          sunk: isSunk && highlightSunk
+          sunk: isSunk && highlightSunk,
+          style: activeFleetStyle
         }) +
         (isSunk && highlightSunk ? createFlameOverlayMarkup(ship.length, ship.orientation) : '') +
         rotateMarkup;
@@ -652,7 +678,7 @@
       for (let i = 0; i < ship.length; i++) {
         dots += '<span class="chip-dot"></span>';
       }
-      chip.innerHTML = `<span>${ship.name}</span><span class="chip-dots">${dots}</span>`;
+      chip.innerHTML = `<span>${shipDisplayName(ship.shipId)}</span><span class="chip-dots">${dots}</span>`;
       strip.appendChild(chip);
     });
   }
@@ -687,7 +713,9 @@
     shipGhost.style.top = `${preview.row * 10}%`;
     shipGhost.style.width = `${(preview.orientation === 'H' ? preview.length : 1) * 10}%`;
     shipGhost.style.height = `${(preview.orientation === 'V' ? preview.length : 1) * 10}%`;
-    shipGhost.innerHTML = ShipsSVG.getShipSVG(preview.shipId, preview.length, preview.orientation);
+    shipGhost.innerHTML = ShipsSVG.getShipSVG(preview.shipId, preview.length, preview.orientation, {
+      style: activeFleetStyle
+    });
     layer.appendChild(shipGhost);
   }
 
@@ -721,12 +749,12 @@
 
       item.innerHTML = `
         <div class="dock-ship-meta">
-          <span class="dock-ship-name">${spec.name}</span>
+          <span class="dock-ship-name">${shipDisplayName(spec.id)}</span>
           <span class="dock-ship-size">${spec.length} squares</span>
         </div>
         <div class="dock-ship-preview">
           <div class="dock-ship-svg-box" style="width: calc(var(--dock-ship-h) * ${spec.length});">
-            ${ShipsSVG.getShipSVG(spec.id, spec.length, 'H', { mini: true })}
+            ${ShipsSVG.getShipSVG(spec.id, spec.length, 'H', { mini: true, style: activeFleetStyle })}
           </div>
         </div>
         <span class="dock-ship-status">${isPlaced ? '✓ Placed' : isSelected ? 'Selected' : ''}</span>
@@ -815,8 +843,9 @@
     tagEl.textContent = latest.sunkShipName ? 'SUNK!' : latest.isHit ? 'HIT!' : 'MISS';
 
     let msg = `Turn ${latest.turnNumber}: ${latest.attackerName} fired at ${latest.coord} — `;
-    if (latest.sunkShipName) {
-      msg += `HIT & SUNK ${latest.defenderName}'s ${latest.sunkShipName}!`;
+    if (latest.sunkShipId || latest.sunkShipName) {
+      const sunkLabel = latest.sunkShipId ? shipDisplayName(latest.sunkShipId) : latest.sunkShipName;
+      msg += `HIT & SUNK ${latest.defenderName}'s ${sunkLabel}!`;
     } else if (latest.isHit) {
       msg += `DIRECT HIT on ${latest.defenderName}'s fleet!`;
     } else {
@@ -1645,7 +1674,7 @@
 
   document.querySelectorAll('.cannon-opt-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      applyCannonStyle(btn.dataset.cannon);
+      applyFleetStyle(btn.dataset.cannon, true);
     });
   });
 
@@ -1832,7 +1861,7 @@
   syncModeUI();
   updateSetupOptionSummary();
   initTheme();
-  initCannonStyle();
+  initFleetStyle();
   syncSoundButton();
   renderAll();
 

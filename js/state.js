@@ -283,6 +283,7 @@
         defenderName: defender.name,
         coord: shot.coord,
         isHit: shot.isHit,
+        sunkShipId: fullSunkShip ? fullSunkShip.shipId : null,
         sunkShipName: fullSunkShip ? fullSunkShip.name : null
       });
 

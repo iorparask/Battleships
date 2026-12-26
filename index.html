@@ -36,10 +36,10 @@
           🎨 <span id="theme-label">Deep Navy</span>
         </button>
         <div id="theme-popover" class="theme-popover hidden" role="menu" aria-label="Style and color palettes">
-          <div class="theme-popover-title">Cannon Graphic</div>
-          <div class="cannon-style-row" role="radiogroup" aria-label="Cannon style">
+          <div class="theme-popover-title">Fleet &amp; Cannon Era</div>
+          <div class="cannon-style-row" role="radiogroup" aria-label="Fleet style">
             <button type="button" class="cannon-opt-btn cannon-opt-btn--active" data-cannon="classic" role="radio" aria-checked="true">
-              💣 Classic
+              ⛵ Classic
             </button>
             <button type="button" class="cannon-opt-btn" data-cannon="modern" role="radio" aria-checked="false">
               🚢 Modern
@@ -194,7 +194,7 @@
   <!-- Title / Match Setup Modal -->
   <div id="title-overlay" class="overlay">
     <div class="modal-card modal-title">
-      <span id="app-version" class="setup-version" title="Version (YYYYMMDD.changeset)">20261226.5</span>
+      <span id="app-version" class="setup-version" title="Version (YYYYMMDD.changeset)">20261226.6</span>
       <div class="title-crest">⚓</div>
       <h1 class="modal-heading">BATTLESHIPS</h1>
       <p class="modal-subtitle">Traditional 10×10 Two-Player Same-Laptop Edition</p>
@@ -279,13 +279,13 @@
         </details>
 
         <div class="setup-theme-picker">
-          <span class="setup-theme-label">Cannon Graphic</span>
-          <div class="cannon-style-row" role="radiogroup" aria-label="Cannon graphic selection">
+          <span class="setup-theme-label">Fleet &amp; Cannon Era</span>
+          <div class="cannon-style-row" role="radiogroup" aria-label="Fleet and cannon era selection">
             <button type="button" class="cannon-opt-btn cannon-opt-btn--active" data-cannon="classic" role="radio" aria-checked="true">
-              💣 Classic Naval Cannon
+              ⛵ Classic (19th Century)
             </button>
             <button type="button" class="cannon-opt-btn" data-cannon="modern" role="radio" aria-checked="false">
-              🚢 Modern Battleship Turret
+              🚢 Modern (Steel Fleet)
             </button>
           </div>
         </div>
@@ -302,7 +302,7 @@
 
         <div class="setup-fleet-preview">
           <span>Official 5-Ship Fleet (17 squares):</span>
-          <span>Carrier (5) • Battleship (4) • Cruiser (3) • Submarine (3) • Destroyer (2)</span>
+          <span id="setup-fleet-names">Man-of-War (5) • Frigate (4) • Brigantine (3) • Nautilus (3) • Schooner (2)</span>
         </div>
 
         <button id="btn-start-match" type="submit" class="btn btn-primary btn-lg btn-block">
@@ -353,7 +353,7 @@
       </div>
       <ul class="rules-list">
         <li><strong>Board:</strong> Two 10×10 seas (rows <code>A–J</code>, columns <code>1–10</code>). Player 1 commands the Left Sea; Player 2 commands the Right Sea.</li>
-        <li><strong>Fleet (17 squares):</strong> Carrier (5), Battleship (4), Cruiser (3), Submarine (3), Destroyer (2).</li>
+        <li><strong>Fleet (17 squares):</strong> <span id="rules-fleet-names">Man-of-War (5), Frigate (4), Brigantine (3), Nautilus (3), Schooner (2)</span>.</li>
         <li><strong>Placement:</strong> Ships are deployed secretly horizontally (<code>H</code>) or vertically (<code>V</code>), never diagonally, fully inside the grid, with no overlapping. Positions lock when battle begins.</li>
         <li><strong>Adjacency:</strong> Official Hasbro rules allow ships to touch orthogonally or diagonally unless the optional <em>No touching</em> house rule is enabled.</li>
         <li><strong>Turns:</strong> Official Hasbro rules alternate strictly <strong>1 shot per turn</strong>. When the optional <em>Play again on Hit</em> rule is enabled in match setup, scoring a hit grants a bonus shot until you miss.</li>
@@ -393,10 +393,10 @@
       </div>
 
       <div class="mobile-menu-section">
-        <span class="setup-theme-label">Cannon Graphic</span>
-        <div class="cannon-style-row" role="radiogroup" aria-label="Mobile cannon style">
+        <span class="setup-theme-label">Fleet &amp; Cannon Era</span>
+        <div class="cannon-style-row" role="radiogroup" aria-label="Mobile fleet era">
           <button type="button" class="cannon-opt-btn cannon-opt-btn--active" data-cannon="classic" role="radio" aria-checked="true">
-            💣 Classic
+            ⛵ Classic (19th C.)
           </button>
           <button type="button" class="cannon-opt-btn" data-cannon="modern" role="radio" aria-checked="false">
             🚢 Modern
