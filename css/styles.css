@@ -2558,16 +2558,20 @@ body[data-theme="white"] .history-pill--hit {
     display: none;
   }
 
-  body.phase-deploy #lane-1,
-  body.phase-deploy #lane-2 {
-    order: 0;
-  }
-
-  body.phase-deploy .lane:has(.sea-panel:not(.hidden)) {
+  /* Keep Sea on TOP and Controls on BOTTOM for BOTH Player 1 and Player 2 */
+  body.phase-deploy.deploy-p1 #lane-1 {
     order: 1;
   }
 
-  body.phase-deploy .lane:has(.deploy-dock:not(.hidden)) {
+  body.phase-deploy.deploy-p1 #lane-2 {
+    order: 2;
+  }
+
+  body.phase-deploy.deploy-p2 #lane-2 {
+    order: 1;
+  }
+
+  body.phase-deploy.deploy-p2 #lane-1 {
     order: 2;
   }
 

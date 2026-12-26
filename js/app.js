@@ -4,7 +4,7 @@
   const { Rules, Placement, State, AI, ShipsSVG, Audio, CannonFX } = global.Battleship;
   const { PHASES } = State;
 
-  const APP_VERSION = '20261226.8';
+  const APP_VERSION = '20261226.9';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -40,6 +40,7 @@
   let hoverCoord = null; // { playerId, row, col }
   let dragShipId = null;
   let touchDrag = null;
+  let dockTouchDrag = null; // { playerId, shipId, length, startX, startY, moved, lastValidRow, lastValidCol }
   let suppressRotateClickUntil = 0;
   let aimedTarget = null; // { defenderId, row, col } when confirmToFire is enabled
   let sunkPopupTimer = null;
@@ -719,12 +720,32 @@
     layer.appendChild(shipGhost);
   }
 
+  /**
+   * Updates dock selection/status badges in place without destroying DOM nodes
+   * (safe during active HTML5 dragstart or touchmove).
+   */
+  function syncDockHighlightInPlace(activeShipId, activeLabel) {
+    if (!activeDraft || !els.shipDockList) return;
+    const placedIds = new Set(activeDraft.getPlacements().map((p) => p.shipId));
+    els.shipDockList.querySelectorAll('.dock-ship-item').forEach((node) => {
+      const sid = node.dataset.shipId;
+      const isActive = sid === activeShipId;
+      const isPlaced = placedIds.has(sid);
+      node.classList.toggle('dock-ship-item--selected', isActive);
+      node.classList.toggle('dock-ship-item--placed', isPlaced && !isActive);
+      const statusEl = node.querySelector('.dock-ship-status');
+      if (statusEl) {
+        statusEl.textContent = isActive ? activeLabel || 'Selected' : isPlaced ? '✓ Placed' : '';
+      }
+    });
+  }
+
   function renderDeployDock(playerId) {
     if (!activeDraft) return;
     const player = game.state.players[playerId];
     const placements = activeDraft.getPlacements();
     const placedIds = new Set(placements.map((p) => p.shipId));
-    const selectedId = activeDraft.getSelectedShipId();
+    const selectedId = dragShipId || activeDraft.getSelectedShipId();
     const orient = activeDraft.getOrientation();
 
     els.dockPlayerTitle.textContent = `${player.name} — Deploy Fleet`;
@@ -744,7 +765,7 @@
         'dock-ship-item' +
         (isSelected ? ' dock-ship-item--selected' : '') +
         (isPlaced ? ' dock-ship-item--placed' : '');
-      item.draggable = true;
+      item.draggable = !isMobilePortrait();
       item.dataset.shipId = spec.id;
 
       item.innerHTML = `
@@ -760,7 +781,20 @@
         <span class="dock-ship-status">${isPlaced ? '✓ Placed' : isSelected ? 'Selected' : ''}</span>
       `;
 
+      // Select immediately on pointerdown so even a slightly moving click selects the right ship
+      item.addEventListener('mousedown', () => {
+        if (!activeDraft || isPlaced) return;
+        dragShipId = null;
+        hoverCoord = null;
+        activeDraft.selectShip(spec.id);
+        syncDockHighlightInPlace(spec.id, 'Selected');
+        renderGhostPreview();
+      });
+
       item.addEventListener('click', () => {
+        if (!activeDraft) return;
+        dragShipId = null;
+        hoverCoord = null;
         if (isPlaced) {
           activeDraft.removeShip(spec.id);
           Audio.playRotate();
@@ -771,8 +805,12 @@
       });
 
       item.addEventListener('dragstart', (ev) => {
+        if (!activeDraft) return;
         dragShipId = spec.id;
+        hoverCoord = null;
         activeDraft.selectShip(spec.id);
+        syncDockHighlightInPlace(spec.id, 'Dragging');
+        renderGhostPreview();
         if (ev.dataTransfer) {
           ev.dataTransfer.setData('text/plain', spec.id);
           ev.dataTransfer.effectAllowed = 'move';
@@ -782,8 +820,115 @@
       item.addEventListener('dragend', () => {
         dragShipId = null;
         hoverCoord = null;
+        renderDeployDock(playerId);
         renderGhostPreview();
       });
+
+      // Touch-drag directly from dock onto sea on mobile
+      item.addEventListener(
+        'touchstart',
+        (ev) => {
+          if (!isMobilePortrait() || !activeDraft || ev.touches.length !== 1) return;
+          const touch = ev.touches[0];
+          dockTouchDrag = {
+            playerId,
+            shipId: spec.id,
+            length: spec.length,
+            wasPlaced: isPlaced,
+            startX: touch.clientX,
+            startY: touch.clientY,
+            moved: false,
+            lastValidRow: null,
+            lastValidCol: null
+          };
+        },
+        { passive: true }
+      );
+
+      item.addEventListener(
+        'touchmove',
+        (ev) => {
+          if (!dockTouchDrag || dockTouchDrag.shipId !== spec.id || !activeDraft) return;
+          const touch = ev.touches[0];
+          if (!dockTouchDrag.moved) {
+            const dist = Math.hypot(
+              touch.clientX - dockTouchDrag.startX,
+              touch.clientY - dockTouchDrag.startY
+            );
+            if (dist < 10) return;
+            dockTouchDrag.moved = true;
+            if (dockTouchDrag.wasPlaced) {
+              activeDraft.removeShip(spec.id);
+              renderShipsOnBoard(playerId, activeDraft.getPlacements(), {
+                highlightSunk: false,
+                showRotateHandles: true
+              });
+            } else {
+              activeDraft.selectShip(spec.id);
+            }
+            dragShipId = spec.id;
+            syncDockHighlightInPlace(spec.id, 'Dragging');
+          }
+
+          ev.preventDefault();
+          const gridRect = els.gridWraps[playerId].getBoundingClientRect();
+          if (
+            touch.clientX >= gridRect.left &&
+            touch.clientX <= gridRect.right &&
+            touch.clientY >= gridRect.top &&
+            touch.clientY <= gridRect.bottom
+          ) {
+            const cellW = gridRect.width / Rules.BOARD_SIZE;
+            const cellH = gridRect.height / Rules.BOARD_SIZE;
+            const dir = activeDraft.getOrientation();
+            const halfR = dir === 'V' ? Math.floor(spec.length / 2) : 0;
+            const halfC = dir === 'H' ? Math.floor(spec.length / 2) : 0;
+            const maxR = dir === 'V' ? Rules.BOARD_SIZE - spec.length : Rules.BOARD_SIZE - 1;
+            const maxC = dir === 'H' ? Rules.BOARD_SIZE - spec.length : Rules.BOARD_SIZE - 1;
+            const r = Math.max(
+              0,
+              Math.min(maxR, Math.floor((touch.clientY - gridRect.top) / cellH) - halfR)
+            );
+            const c = Math.max(
+              0,
+              Math.min(maxC, Math.floor((touch.clientX - gridRect.left) / cellW) - halfC)
+            );
+            hoverCoord = { playerId, row: r, col: c };
+            const prev = activeDraft.preview(r, c, spec.id, dir);
+            if (prev && prev.valid) {
+              dockTouchDrag.lastValidRow = r;
+              dockTouchDrag.lastValidCol = c;
+            }
+            renderGhostPreview();
+          } else {
+            hoverCoord = null;
+            renderGhostPreview();
+          }
+        },
+        { passive: false }
+      );
+
+      const finishDockTouch = () => {
+        if (!dockTouchDrag || dockTouchDrag.shipId !== spec.id || !activeDraft) return;
+        const dtd = dockTouchDrag;
+        dockTouchDrag = null;
+        dragShipId = null;
+        hoverCoord = null;
+
+        if (dtd.moved) {
+          if (dtd.lastValidRow !== null && dtd.lastValidCol !== null) {
+            const res = activeDraft.tryPlace(dtd.lastValidRow, dtd.lastValidCol, dtd.shipId);
+            if (res.ok) {
+              focusedPlacedShipId = dtd.shipId;
+              Audio.playPlace();
+            }
+          }
+          renderDeployState(playerId);
+        }
+      };
+
+      item.addEventListener('touchend', finishDockTouch);
+      item.addEventListener('touchcancel', finishDockTouch);
 
       els.shipDockList.appendChild(item);
     });
@@ -911,6 +1056,8 @@
       'phase-deploy',
       phase === PHASES.P1_DEPLOY || phase === PHASES.P2_DEPLOY
     );
+    document.body.classList.toggle('deploy-p1', phase === PHASES.P1_DEPLOY);
+    document.body.classList.toggle('deploy-p2', phase === PHASES.P2_DEPLOY);
     document.body.classList.toggle(
       'phase-battle',
       phase === PHASES.BATTLE_TURN ||
@@ -1192,6 +1339,8 @@
     const cellsEl = els.cellsLayers[playerId];
 
     cellsEl.addEventListener('mouseover', (ev) => {
+      // Ignore touch-emulated mouseover on mobile portrait so ghost previews never get stuck on the sea
+      if (isMobilePortrait()) return;
       const cell = ev.target.closest('.sea-cell');
       if (!cell) return;
       hoverCoord = {
@@ -1273,6 +1422,8 @@
           const res = activeDraft.tryPlace(row, col);
           if (res.ok) {
             focusedPlacedShipId = res.shipId;
+            hoverCoord = null;
+            dragShipId = null;
             Audio.playPlace();
             renderDeployState(playerId);
           }
@@ -1376,12 +1527,14 @@
           const dist = Math.hypot(touch.clientX - touchDrag.startX, touch.clientY - touchDrag.startY);
           if (dist < DRAG_THRESHOLD_PX) return;
           touchDrag.moved = true;
+          dragShipId = touchDrag.ship.shipId;
           activeDraft.removeShip(touchDrag.ship.shipId);
           activeDraft.setOrientation(touchDrag.ship.orientation);
           renderShipsOnBoard(playerId, activeDraft.getPlacements(), {
             highlightSunk: false,
             showRotateHandles: true
           });
+          syncDockHighlightInPlace(touchDrag.ship.shipId, 'Moving');
         }
 
         const gridRect = gridWrapEl.getBoundingClientRect();
@@ -1482,10 +1635,13 @@
 
       const res = activeDraft.tryPlace(row, col, shipId);
       dragShipId = null;
+      hoverCoord = null;
       if (res.ok) {
+        focusedPlacedShipId = res.shipId;
         Audio.playPlace();
         renderDeployState(playerId);
       } else {
+        renderDeployDock(playerId);
         renderGhostPreview();
       }
     });
