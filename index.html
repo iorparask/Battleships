@@ -2,8 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a1929" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Battleships — Traditional 10×10 Naval Combat</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
@@ -20,6 +27,7 @@
     <div id="turn-banner" class="turn-banner" aria-live="polite">
       <span id="turn-badge" class="turn-badge">READY</span>
       <span id="turn-instruction" class="turn-instruction">Configure match to begin</span>
+      <button id="btn-desktop-fire" class="btn btn-fire-confirm btn-sm hidden" type="button">🔥 FIRE</button>
     </div>
 
     <div class="topbar-actions">
@@ -80,6 +88,19 @@
       </article>
       <div class="dock-slot" id="dock-slot-left"></div>
     </section>
+
+    <!-- Portrait Mobile Center Bar (hidden on desktop; flips 180deg for P2 turn in 2-player mode) -->
+    <div id="mobile-center-bar" class="mobile-center-bar" aria-live="polite">
+      <div class="mobile-turn-group">
+        <span id="mobile-turn-badge" class="turn-badge">READY</span>
+        <span id="mobile-turn-text" class="mobile-turn-text">Place ships to start</span>
+      </div>
+      <div class="mobile-bar-actions">
+        <button id="btn-mobile-fire" class="btn btn-fire-confirm btn-sm hidden" type="button">🔥 FIRE</button>
+        <button id="btn-mobile-victory" class="btn btn-accent btn-sm hidden" type="button">🏆 Stats</button>
+        <button id="btn-mobile-menu" class="btn btn-ghost btn-sm" type="button" aria-label="Open menu">☰</button>
+      </div>
+    </div>
 
     <!-- Right Lane: Player 2's Sea (or P1's Deploy Dock during P1 deployment) -->
     <section class="lane" id="lane-2">
@@ -170,7 +191,7 @@
   <!-- Title / Match Setup Modal -->
   <div id="title-overlay" class="overlay">
     <div class="modal-card modal-title">
-      <span id="app-version" class="setup-version" title="Version (YYYYMMDD.changeset)">20261226.2</span>
+      <span id="app-version" class="setup-version" title="Version (YYYYMMDD.changeset)">20261226.3</span>
       <div class="title-crest">⚓</div>
       <h1 class="modal-heading">BATTLESHIPS</h1>
       <p class="modal-subtitle">Traditional 10×10 Two-Player Same-Laptop Edition</p>
@@ -238,6 +259,14 @@
               <small>Randomly choose whether Player 1 or Player 2 fires first</small>
             </span>
           </label>
+
+          <label class="toggle-row">
+            <input id="opt-confirm-fire" type="checkbox" />
+            <span>
+              <strong>Confirm before firing</strong>
+              <small>Tap once to aim, then tap again or press FIRE (unchecked = direct tap to fire)</small>
+            </span>
+          </label>
         </div>
 
         <div class="setup-theme-picker">
@@ -300,6 +329,13 @@
             <small>Toggle live: when enabled, hitting a ship lets the active commander shoot again</small>
           </span>
         </label>
+        <label class="toggle-row">
+          <input id="rules-opt-confirm-fire" type="checkbox" />
+          <span>
+            <strong>Confirm before firing</strong>
+            <small>Toggle live: tap once to lock target, tap again or press FIRE to shoot</small>
+          </span>
+        </label>
       </div>
       <ul class="rules-list">
         <li><strong>Board:</strong> Two 10×10 seas (rows <code>A–J</code>, columns <code>1–10</code>). Player 1 commands the Left Sea; Player 2 commands the Right Sea.</li>
@@ -330,6 +366,39 @@
       <div class="modal-actions">
         <button id="btn-inspect-boards" class="btn btn-secondary" type="button">Inspect Final Boards</button>
         <button id="btn-play-again" class="btn btn-primary" type="button">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Quick Menu Modal (Portrait Mode) -->
+  <div id="mobile-menu-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="mobile-menu-heading">
+    <div class="modal-card modal-mobile-menu">
+      <div class="modal-top">
+        <h2 id="mobile-menu-heading">Match Menu</h2>
+        <button id="btn-close-mobile-menu" class="btn btn-ghost btn-sm" type="button" aria-label="Close menu">✕</button>
+      </div>
+
+      <div class="mobile-menu-section">
+        <span class="setup-theme-label">Cannon Graphic</span>
+        <div class="cannon-style-row" role="radiogroup" aria-label="Mobile cannon style">
+          <button type="button" class="cannon-opt-btn cannon-opt-btn--active" data-cannon="classic" role="radio" aria-checked="true">
+            💣 Classic
+          </button>
+          <button type="button" class="cannon-opt-btn" data-cannon="modern" role="radio" aria-checked="false">
+            🚢 Modern
+          </button>
+        </div>
+      </div>
+
+      <div class="mobile-menu-section">
+        <span class="setup-theme-label">Color Palette</span>
+        <div id="mobile-theme-grid" class="setup-theme-grid" role="radiogroup" aria-label="Mobile color palette"></div>
+      </div>
+
+      <div class="mobile-menu-actions">
+        <button id="btn-mobile-sound" class="btn btn-secondary" type="button">🔊 SFX On</button>
+        <button id="btn-mobile-rules" class="btn btn-secondary" type="button">? Rules &amp; Options</button>
+        <button id="btn-mobile-new-game" class="btn btn-accent" type="button">New Match</button>
       </div>
     </div>
   </div>

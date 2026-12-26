@@ -1166,7 +1166,7 @@ kbd {
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34);
 }
 
-.sea-panel--shake {
+.sea-panel--shake .board-frame {
   animation: sea-shake 0.24s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 
@@ -1323,6 +1323,30 @@ kbd {
   box-shadow: inset 0 0 0 2px var(--brass);
 }
 
+.sea-cell.cell-aimed {
+  background-color: rgba(249, 115, 22, 0.36) !important;
+  box-shadow: inset 0 0 0 2.5px #fb923c, 0 0 10px rgba(249, 115, 22, 0.55);
+  animation: aimed-pulse 0.85s ease-in-out infinite alternate;
+}
+
+@keyframes aimed-pulse {
+  0% { box-shadow: inset 0 0 0 2px #f59e0b, 0 0 6px rgba(245, 158, 11, 0.45); }
+  100% { box-shadow: inset 0 0 0 3px #fb923c, 0 0 14px rgba(249, 115, 22, 0.78); }
+}
+
+.btn-fire-confirm {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  border-color: #fca5a5;
+  color: #ffffff;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.55);
+}
+
+.btn-fire-confirm:hover:not(:disabled) {
+  background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
+}
+
 .sea-panel--deploy .sea-cell {
   cursor: pointer;
 }
@@ -1363,6 +1387,76 @@ kbd {
 
 .placed-ship--sunk {
   animation: ship-surface 0.45s ease-out both;
+}
+
+.placed-ship--cant-rotate {
+  animation: cant-rotate-shake 0.28s ease-in-out;
+}
+
+@keyframes cant-rotate-shake {
+  20%, 60% { transform: translateX(-4px); filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.9)); }
+  40%, 80% { transform: translateX(4px); filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.9)); }
+}
+
+/* In-Ship Centered Rotate Button (hidden on desktop; active on portrait mobile deployment) */
+.ship-rotate-btn {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 8;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  background: rgba(16, 40, 66, 0.88);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.ship-rotate-btn--focused {
+  background: linear-gradient(180deg, #f5b93f 0%, #c88616 100%);
+  color: #141c24;
+  border-color: #fff7dc;
+  box-shadow: 0 0 12px rgba(245, 185, 63, 0.8), 0 2px 8px rgba(0, 0, 0, 0.55);
+  transform: translate(-50%, -50%) scale(1.08);
+}
+
+.ship-rotate-btn:active {
+  transform: translate(-50%, -50%) scale(0.92);
+}
+
+/* Mobile Center Bar (hidden on desktop) */
+.mobile-center-bar {
+  display: none;
+}
+
+.mobile-menu-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.mobile-menu-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.mobile-menu-actions #btn-mobile-new-game {
+  grid-column: 1 / -1;
 }
 
 @keyframes ship-surface {
@@ -2197,12 +2291,321 @@ body[data-theme="white"] .history-pill--hit {
   z-index: 900;
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 1000px) and (orientation: landscape) {
   body {
     overflow: auto;
   }
   .stage {
     flex-direction: column;
     padding: 14px;
+  }
+}
+
+/* ==========================================================================
+   Mobile Vertical Tabletop Mode (Android / Portrait Phones)
+   Scoped strictly to portrait <= 900px so Desktop remains 100% unaffected.
+   ========================================================================== */
+@media (orientation: portrait) and (max-width: 900px) {
+  :root {
+    --cell-size: clamp(24px, min(calc((100vw - 30px) / 10.65), calc((100dvh - 178px) / 21.3)), 40px);
+    --header-size: clamp(16px, calc(var(--cell-size) * 0.54), 22px);
+    --dock-ship-h: 22px;
+  }
+
+  html,
+  body {
+    height: 100dvh;
+    min-height: 100dvh;
+    overflow: hidden;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Hide desktop header & footer in portrait mode so the two stacked seas get maximum screen height */
+  .topbar,
+  .battle-ticker {
+    display: none;
+  }
+
+  .stage {
+    flex: 1;
+    height: 100dvh;
+    width: 100%;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px;
+    padding: max(4px, env(safe-area-inset-top)) 6px max(4px, env(safe-area-inset-bottom));
+  }
+
+  .lane {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* Player 2's Sea sits at the TOP, center bar in the MIDDLE, Player 1's Sea at the BOTTOM */
+  #lane-2 {
+    order: 1;
+  }
+
+  #mobile-center-bar {
+    order: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    max-width: calc(var(--cell-size) * 10 + var(--header-size) + 26px);
+    min-height: 40px;
+    padding: 4px 10px;
+    border-radius: 12px;
+    background: var(--topbar-bg);
+    border: 1.5px solid var(--brass);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    transition: transform 0.28s ease;
+    flex-shrink: 0;
+  }
+
+  #lane-1 {
+    order: 3;
+  }
+
+  .mobile-turn-group {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  #mobile-turn-badge {
+    font-size: 10.5px;
+    padding: 3px 8px;
+  }
+
+  .mobile-turn-text {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--topbar-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mobile-bar-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  /* Opposite-player 180-degree rotation ONLY in 2-Player battle/game-over */
+  body.mode-pvp.phase-battle #sea-panel-2 {
+    transform: rotate(180deg);
+  }
+
+  body.mode-pvp.phase-battle.turn-p2 #mobile-center-bar {
+    transform: rotate(180deg);
+  }
+
+  /* Compact Sea Panel chrome for vertical dual-sea fit */
+  .sea-panel {
+    gap: 4px;
+    padding: 5px 8px 5px;
+    border-radius: 12px;
+  }
+
+  .sea-panel-header {
+    gap: 6px;
+    padding: 0 2px;
+  }
+
+  .sea-title {
+    font-size: 13px;
+  }
+
+  .sea-role-badge {
+    font-size: 9px;
+    padding: 1px 6px;
+  }
+
+  .sea-counter {
+    font-size: 11px;
+  }
+
+  .board-frame {
+    padding: 3px 5px 5px 2px;
+    border-radius: 8px;
+  }
+
+  .coord-label {
+    font-size: 10px;
+  }
+
+  .fleet-strip {
+    gap: 3px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    padding-top: 1px;
+  }
+
+  .fleet-chip {
+    padding: 2px 4px;
+    font-size: 9.5px;
+    gap: 3px;
+    border-radius: 5px;
+  }
+
+  .chip-dot {
+    width: 4.5px;
+    height: 4.5px;
+  }
+
+  /* Deployment phase (player holds the phone right-side-up in their hands) */
+  body.phase-deploy {
+    --cell-size: clamp(27px, min(calc((100vw - 34px) / 10.65), calc((54dvh - 46px) / 10.65)), 39px);
+  }
+
+  body.phase-deploy .stage {
+    justify-content: flex-start;
+    gap: 8px;
+    padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+
+  body.phase-deploy #mobile-center-bar {
+    display: none;
+  }
+
+  body.phase-deploy #lane-1,
+  body.phase-deploy #lane-2 {
+    order: 0;
+  }
+
+  body.phase-deploy .lane:has(.sea-panel:not(.hidden)) {
+    order: 1;
+  }
+
+  body.phase-deploy .lane:has(.deploy-dock:not(.hidden)) {
+    order: 2;
+  }
+
+  body.phase-deploy .sea-grid-wrap {
+    touch-action: none;
+  }
+
+  /* Show centered in-ship Rotate button during portrait mobile deployment */
+  body.phase-deploy .ship-rotate-btn {
+    display: flex;
+  }
+
+  /* Compact mobile deployment dock */
+  .deploy-dock {
+    width: 100%;
+    max-width: calc(var(--cell-size) * 10 + var(--header-size) + 26px);
+    padding: 10px 12px;
+    gap: 8px;
+    border-radius: 12px;
+  }
+
+  .dock-eyebrow {
+    font-size: 9.5px;
+  }
+
+  .dock-title {
+    font-size: 15px;
+  }
+
+  .dock-count {
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+
+  .dock-hint {
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+
+  .dock-controls-row {
+    gap: 6px;
+  }
+
+  .dock-controls-row .btn {
+    padding: 7px 8px;
+    font-size: 12px;
+    min-width: 0;
+  }
+
+  .ship-dock-list {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+
+  .dock-ship-item {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .dock-ship-meta {
+    min-width: 0;
+  }
+
+  .dock-ship-name {
+    font-size: 12px;
+  }
+
+  .dock-ship-size {
+    font-size: 10px;
+  }
+
+  .dock-ship-preview {
+    display: none;
+  }
+
+  .dock-ship-status {
+    font-size: 10px;
+    min-width: 0;
+  }
+
+  .dock-rule-note {
+    font-size: 10.5px;
+  }
+
+  .btn-lg {
+    padding: 10px 16px;
+    font-size: 14px;
+  }
+
+  /* Modals & Popups fit mobile screens cleanly */
+  .overlay {
+    padding: 10px;
+  }
+
+  .modal-card {
+    padding: 18px 16px;
+    max-height: 94dvh;
+  }
+
+  .setup-theme-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .setup-version {
+    top: 10px;
+    left: 12px;
+    font-size: 10.5px;
+  }
+
+  .sunk-popup {
+    top: 50%;
+    transform: translate(-50%, -50%);
+    min-width: 280px;
+    max-width: 90vw;
+    padding: 12px 14px;
+  }
+
+  .curtain-card {
+    padding: 26px 20px;
   }
 }

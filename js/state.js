@@ -48,7 +48,8 @@
         cpuDifficulty: 'medium', // 'easy' | 'medium' | 'hard'
         allowTouching: true,
         randomFirstPlayer: false,
-        bonusTurnOnHit: false
+        bonusTurnOnHit: false,
+        confirmToFire: false
       },
       players: {
         1: createPlayerState(1, 'Player 1'),
@@ -85,6 +86,7 @@
       state.options.allowTouching = cfg.allowTouching !== undefined ? Boolean(cfg.allowTouching) : true;
       state.options.randomFirstPlayer = Boolean(cfg.randomFirstPlayer);
       state.options.bonusTurnOnHit = Boolean(cfg.bonusTurnOnHit);
+      state.options.confirmToFire = Boolean(cfg.confirmToFire);
 
       state.players = {
         1: createPlayerState(1, p1Name),
@@ -322,6 +324,11 @@
       return state.options.bonusTurnOnHit;
     }
 
+    function setConfirmToFire(enabled) {
+      state.options.confirmToFire = Boolean(enabled);
+      return state.options.confirmToFire;
+    }
+
     function returnToTitle() {
       state.phase = PHASES.TITLE;
       state.pendingShot = null;
@@ -349,6 +356,7 @@
       resolvePendingShot,
       completeTurn,
       setBonusTurnOnHit,
+      setConfirmToFire,
       returnToTitle,
       getAccuracy
     };

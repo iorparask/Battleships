@@ -4,7 +4,16 @@
   const { Rules, Placement, State, AI, ShipsSVG, Audio, CannonFX } = global.Battleship;
   const { PHASES } = State;
 
-  const APP_VERSION = '20261226.2';
+  const APP_VERSION = '20261226.3';
+
+  const mobilePortraitMQ =
+    typeof window.matchMedia === 'function'
+      ? window.matchMedia('(orientation: portrait) and (max-width: 900px)')
+      : { matches: false, addEventListener: null };
+
+  function isMobilePortrait() {
+    return Boolean(mobilePortraitMQ && mobilePortraitMQ.matches);
+  }
 
   const game = State.createGameState();
   const cannonFX = CannonFX.createCannonController(document.getElementById('fx-canvas'));
@@ -25,8 +34,11 @@
   let selectedMode = 'pvp';
   let selectedDifficulty = 'medium';
   let activeDraft = null;
+  let focusedPlacedShipId = null;
   let hoverCoord = null; // { playerId, row, col }
   let dragShipId = null;
+  let touchDrag = null; // { playerId, ship, offsetRow, offsetCol, moved, lastRow, lastCol }
+  let aimedTarget = null; // { defenderId, row, col } when confirmToFire is enabled
   let sunkPopupTimer = null;
   let cpuTurnTimer = null;
   let matchGeneration = 0;
@@ -37,16 +49,30 @@
     turnBanner: document.getElementById('turn-banner'),
     turnBadge: document.getElementById('turn-badge'),
     turnInstruction: document.getElementById('turn-instruction'),
+    btnDesktopFire: document.getElementById('btn-desktop-fire'),
     btnTheme: document.getElementById('btn-theme'),
     themeLabel: document.getElementById('theme-label'),
     themePopover: document.getElementById('theme-popover'),
     themePopoverList: document.getElementById('theme-popover-list'),
     setupThemeGrid: document.getElementById('setup-theme-grid'),
+    mobileThemeGrid: document.getElementById('mobile-theme-grid'),
     btnSound: document.getElementById('btn-sound'),
     soundIcon: document.getElementById('sound-icon'),
     soundLabel: document.getElementById('sound-label'),
     btnRules: document.getElementById('btn-rules'),
     btnNewGame: document.getElementById('btn-new-game'),
+
+    mobileCenterBar: document.getElementById('mobile-center-bar'),
+    mobileTurnBadge: document.getElementById('mobile-turn-badge'),
+    mobileTurnText: document.getElementById('mobile-turn-text'),
+    btnMobileFire: document.getElementById('btn-mobile-fire'),
+    btnMobileVictory: document.getElementById('btn-mobile-victory'),
+    btnMobileMenu: document.getElementById('btn-mobile-menu'),
+    mobileMenuModal: document.getElementById('mobile-menu-modal'),
+    btnCloseMobileMenu: document.getElementById('btn-close-mobile-menu'),
+    btnMobileSound: document.getElementById('btn-mobile-sound'),
+    btnMobileRules: document.getElementById('btn-mobile-rules'),
+    btnMobileNewGame: document.getElementById('btn-mobile-new-game'),
 
     seaPanels: {
       1: document.getElementById('sea-panel-1'),
@@ -136,6 +162,7 @@
     optBonusTurn: document.getElementById('opt-bonus-turn'),
     optNoTouching: document.getElementById('opt-no-touching'),
     optRandomFirst: document.getElementById('opt-random-first'),
+    optConfirmFire: document.getElementById('opt-confirm-fire'),
 
     privacyCurtain: document.getElementById('privacy-curtain'),
     curtainEyebrow: document.getElementById('curtain-eyebrow'),
@@ -146,6 +173,7 @@
     rulesModal: document.getElementById('rules-modal'),
     rulesActiveSummary: document.getElementById('rules-active-summary'),
     rulesOptBonusTurn: document.getElementById('rules-opt-bonus-turn'),
+    rulesOptConfirmFire: document.getElementById('rules-opt-confirm-fire'),
     btnCloseRules: document.getElementById('btn-close-rules'),
     btnCloseRulesBottom: document.getElementById('btn-close-rules-bottom'),
 
@@ -311,14 +339,57 @@
     const adjRule = game.state.options.allowTouching
       ? 'Touching allowed (Official Hasbro)'
       : 'No touching ships (House Rule)';
-    els.rulesActiveSummary.textContent = `Active: ${modeRule} • ${turnRule} • ${adjRule}`;
+    const fireRule = game.state.options.confirmToFire ? 'Confirm to fire' : 'Direct tap to fire';
+    els.rulesActiveSummary.textContent = `Active: ${modeRule} • ${turnRule} • ${adjRule} • ${fireRule}`;
     els.rulesOptBonusTurn.checked = game.state.options.bonusTurnOnHit;
+    if (els.rulesOptConfirmFire) {
+      els.rulesOptConfirmFire.checked = game.state.options.confirmToFire;
+    }
   }
 
   function syncSoundButton() {
     const muted = Audio.isMuted();
     els.soundIcon.textContent = muted ? '🔇' : '🔊';
     els.soundLabel.textContent = muted ? 'Muted' : 'SFX On';
+    if (els.btnMobileSound) {
+      els.btnMobileSound.textContent = muted ? '🔇 Muted' : '🔊 SFX On';
+    }
+  }
+
+  function clearAimedTarget() {
+    if (aimedTarget) {
+      const prevCell =
+        cellElements[aimedTarget.defenderId] &&
+        cellElements[aimedTarget.defenderId][aimedTarget.row] &&
+        cellElements[aimedTarget.defenderId][aimedTarget.row][aimedTarget.col];
+      if (prevCell) prevCell.classList.remove('cell-aimed');
+      aimedTarget = null;
+    }
+    if (els.btnMobileFire) els.btnMobileFire.classList.add('hidden');
+    if (els.btnDesktopFire) els.btnDesktopFire.classList.add('hidden');
+  }
+
+  function setAimedTarget(defenderId, row, col) {
+    clearAimedTarget();
+    aimedTarget = { defenderId, row, col };
+    const cell = cellElements[defenderId][row][col];
+    cell.classList.add('cell-aimed');
+    const coord = Rules.coordLabel(row, col);
+    if (els.btnMobileFire) {
+      els.btnMobileFire.textContent = `🔥 FIRE ${coord}`;
+      els.btnMobileFire.classList.remove('hidden');
+    }
+    if (els.btnDesktopFire) {
+      els.btnDesktopFire.textContent = `🔥 FIRE ${coord}`;
+      els.btnDesktopFire.classList.remove('hidden');
+    }
+    const rect = cell.getBoundingClientRect();
+    cannonFX.aimParkedAt(rect.left + rect.width * 0.5, rect.top + rect.height * 0.5);
+    Audio.playRotate();
+  }
+
+  function syncViewportLayoutClasses() {
+    document.body.classList.toggle('mobile-portrait', isMobilePortrait());
   }
 
   function applyTheme(themeId) {
@@ -337,6 +408,7 @@
   function renderThemePickers() {
     els.themePopoverList.innerHTML = '';
     els.setupThemeGrid.innerHTML = '';
+    if (els.mobileThemeGrid) els.mobileThemeGrid.innerHTML = '';
 
     THEMES.forEach((t) => {
       const isCurrent = t.id === activeTheme;
@@ -360,14 +432,21 @@
       });
       els.themePopoverList.appendChild(opt);
 
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.role = 'radio';
-      chip.setAttribute('aria-checked', String(isCurrent));
-      chip.className = 'setup-theme-chip' + (isCurrent ? ' setup-theme-chip--active' : '');
-      chip.innerHTML = `<span class="theme-swatch" style="background:${t.swatch}"></span><span>${t.name}</span>`;
-      chip.addEventListener('click', () => applyTheme(t.id));
-      els.setupThemeGrid.appendChild(chip);
+      const makeChip = () => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.role = 'radio';
+        chip.setAttribute('aria-checked', String(isCurrent));
+        chip.className = 'setup-theme-chip' + (isCurrent ? ' setup-theme-chip--active' : '');
+        chip.innerHTML = `<span class="theme-swatch" style="background:${t.swatch}"></span><span>${t.name}</span>`;
+        chip.addEventListener('click', () => applyTheme(t.id));
+        return chip;
+      };
+
+      els.setupThemeGrid.appendChild(makeChip());
+      if (els.mobileThemeGrid) {
+        els.mobileThemeGrid.appendChild(makeChip());
+      }
     });
   }
 
@@ -427,6 +506,7 @@
     const layer = els.shipsLayers[playerId];
     const highlightSunk = Boolean(options && options.highlightSunk);
     const animateShipId = (options && options.animateShipId) || null;
+    const showRotateHandles = Boolean(options && options.showRotateHandles);
     const desiredIds = new Set(shipList.map((s) => s.shipId));
 
     // Remove ships no longer in shipList
@@ -439,7 +519,8 @@
     for (let i = 0; i < shipList.length; i++) {
       const ship = shipList[i];
       const isSunk = Boolean(ship.sunk);
-      const sig = `${ship.row},${ship.col},${ship.orientation},${isSunk && highlightSunk}`;
+      const isFocused = showRotateHandles && focusedPlacedShipId === ship.shipId;
+      const sig = `${ship.row},${ship.col},${ship.orientation},${isSunk && highlightSunk},${showRotateHandles},${isFocused}`;
       const existing = layer.querySelector(`[data-ship-id="${ship.shipId}"]`);
 
       if (existing && existing.dataset.sig === sig) {
@@ -456,10 +537,51 @@
       wrap.style.top = `${ship.row * 10}%`;
       wrap.style.width = `${(ship.orientation === 'H' ? ship.length : 1) * 10}%`;
       wrap.style.height = `${(ship.orientation === 'V' ? ship.length : 1) * 10}%`;
+
+      let rotateMarkup = '';
+      if (showRotateHandles) {
+        rotateMarkup = `<button type="button" class="ship-rotate-btn${
+          isFocused ? ' ship-rotate-btn--focused' : ''
+        }" data-rotate-ship="${ship.shipId}" title="Rotate ${ship.name}" aria-label="Rotate ${
+          ship.name
+        }">↻</button>`;
+      }
+
       wrap.innerHTML =
         ShipsSVG.getShipSVG(ship.shipId, ship.length, ship.orientation, {
           sunk: isSunk && highlightSunk
-        }) + (isSunk && highlightSunk ? createFlameOverlayMarkup(ship.length, ship.orientation) : '');
+        }) +
+        (isSunk && highlightSunk ? createFlameOverlayMarkup(ship.length, ship.orientation) : '') +
+        rotateMarkup;
+
+      if (showRotateHandles) {
+        const rotBtn = wrap.querySelector('.ship-rotate-btn');
+        if (rotBtn) {
+          rotBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            ev.preventDefault();
+            if (!activeDraft) return;
+            focusedPlacedShipId = ship.shipId;
+            const res = activeDraft.rotateShipInPlace(ship.shipId);
+            if (res.ok) {
+              Audio.playRotate();
+              renderDeployState(playerId);
+            } else {
+              wrap.classList.remove('placed-ship--cant-rotate');
+              void wrap.offsetWidth;
+              wrap.classList.add('placed-ship--cant-rotate');
+            }
+          });
+          rotBtn.addEventListener(
+            'touchstart',
+            (ev) => {
+              ev.stopPropagation();
+            },
+            { passive: true }
+          );
+        }
+      }
+
       layer.appendChild(wrap);
     }
   }
@@ -628,7 +750,10 @@
   }
 
   function renderDeployState(playerId) {
-    renderShipsOnBoard(playerId, activeDraft.getPlacements(), { highlightSunk: false });
+    renderShipsOnBoard(playerId, activeDraft.getPlacements(), {
+      highlightSunk: false,
+      showRotateHandles: true
+    });
     renderDeployDock(playerId);
     renderFleetStrip(playerId);
     renderGhostPreview();
@@ -702,11 +827,35 @@
       .join('');
   }
 
+  function syncMobileCenterBar(badgeText, detailText, showVictoryBtn) {
+    if (els.mobileTurnBadge) els.mobileTurnBadge.textContent = badgeText;
+    if (els.mobileTurnText) els.mobileTurnText.textContent = detailText;
+    if (els.btnMobileVictory) {
+      els.btnMobileVictory.classList.toggle('hidden', !showVictoryBtn);
+    }
+  }
+
   /**
    * Master UI renderer synchronized to the GameState phase.
    */
   function renderAll() {
     const { phase, players, activePlayer } = game.state;
+
+    syncViewportLayoutClasses();
+    document.body.classList.toggle('mode-pvp', !game.isCpuMode());
+    document.body.classList.toggle('mode-cpu', game.isCpuMode());
+    document.body.classList.toggle(
+      'phase-deploy',
+      phase === PHASES.P1_DEPLOY || phase === PHASES.P2_DEPLOY
+    );
+    document.body.classList.toggle(
+      'phase-battle',
+      phase === PHASES.BATTLE_TURN ||
+        phase === PHASES.CANNON_ANIMATING ||
+        phase === PHASES.GAME_OVER
+    );
+    document.body.classList.toggle('turn-p1', activePlayer === 1);
+    document.body.classList.toggle('turn-p2', activePlayer === 2);
 
     els.seaTitles[1].textContent = `${players[1].name}'s Sea`;
     els.seaTitles[2].textContent = `${players[2].name}'s Sea`;
@@ -720,6 +869,9 @@
     els.btnShowVictory.classList.toggle('hidden', phase !== PHASES.GAME_OVER);
     if (phase !== PHASES.GAME_OVER) {
       els.victoryModal.classList.add('hidden');
+    }
+    if (phase !== PHASES.BATTLE_TURN) {
+      clearAimedTarget();
     }
 
     // Reset panel classes
@@ -817,26 +969,35 @@
         if (cpuThinking) {
           els.seaBadges[targetId].textContent = 'Defending';
           els.turnBanner.classList.add('turn-banner--active');
-          els.turnBadge.textContent = lastTurnWasBonus
-            ? `${players[shooterId].name} — Bonus Shot!`
+          const badge = lastTurnWasBonus
+            ? `${players[shooterId].name} — Bonus!`
             : `${players[shooterId].name}'s Turn`;
+          els.turnBadge.textContent = badge;
           els.turnInstruction.textContent = `${players[shooterId].name} is selecting a target on ${players[targetId].name}'s Sea...`;
+          syncMobileCenterBar(badge, 'Calculating shot...', false);
           scheduleCpuTurn();
         } else {
           els.seaPanels[targetId].classList.add('sea-panel--targetable');
           els.seaBadges[targetId].textContent = 'Fire Here';
           els.turnBanner.classList.add('turn-banner--active');
-          els.turnBadge.textContent = lastTurnWasBonus
-            ? `${players[shooterId].name} — Bonus Shot!`
+          const badge = lastTurnWasBonus
+            ? `${players[shooterId].name} — Bonus!`
             : `${players[shooterId].name}'s Turn`;
-          els.turnInstruction.textContent = lastTurnWasBonus
+          const desktopHint = lastTurnWasBonus
             ? `Hit! Shoot again on ${players[targetId].name}'s Sea (${targetId === 2 ? 'Right' : 'Left'})`
             : `Click a square on ${players[targetId].name}'s Sea (${targetId === 2 ? 'Right' : 'Left'})`;
+          const mobileHint = game.state.options.confirmToFire
+            ? `Tap ${players[targetId].name}'s sea to aim`
+            : `Tap ${players[targetId].name}'s sea to fire`;
+          els.turnBadge.textContent = badge;
+          els.turnInstruction.textContent = desktopHint;
+          syncMobileCenterBar(badge, mobileHint, false);
         }
       } else {
         els.seaBadges[targetId].textContent = 'Incoming!';
         els.turnBadge.textContent = 'FIRING';
         els.turnInstruction.textContent = `${players[shooterId].name} fired at ${game.state.pendingShot.coord}!`;
+        syncMobileCenterBar('FIRING', `${players[shooterId].name} → ${game.state.pendingShot.coord}`, false);
       }
 
       renderTicker();
@@ -859,6 +1020,7 @@
       els.turnBanner.classList.add('turn-banner--active');
       els.turnBadge.textContent = 'VICTORY';
       els.turnInstruction.textContent = `${players[winnerId].name} sank the entire enemy fleet!`;
+      syncMobileCenterBar('VICTORY', `${players[winnerId].name} wins!`, true);
 
       renderTicker();
       renderVictoryModal();
@@ -868,6 +1030,7 @@
   /* ---------- Battle Firing & Big Cannon Trigger ---------- */
 
   async function handleFireShot(defenderId, row, col) {
+    clearAimedTarget();
     const shot = game.beginShot(defenderId, row, col);
     if (!shot) return;
 
@@ -885,6 +1048,13 @@
     const keepDeployed = Boolean(
       shot.isHit && !shot.isVictory && game.state.options.bonusTurnOnHit
     );
+    const neutralAngle = isMobilePortrait()
+      ? shot.attackerId === 1
+        ? -Math.PI / 2
+        : Math.PI / 2
+      : shot.attackerId === 1
+        ? 0
+        : Math.PI;
 
     const animResult = await cannonFX.playShotAnimation({
       shooterId: shot.attackerId,
@@ -896,6 +1066,7 @@
       seaWidth: shooterSeaRect.width,
       cellSize: targetCellRect.width,
       facingDir: shot.attackerId === 1 ? 1 : -1,
+      neutralAngle,
       isHit: shot.isHit,
       isSunk: Boolean(shot.sunkShip),
       keepDeployed,
@@ -1013,11 +1184,20 @@
         const selected = activeDraft.getSelectedShipId();
         const existing = activeDraft.getShipAt(row, col);
 
-        // If clicking an existing ship while nothing is selected (or clicking to pick it up)
+        // On mobile portrait, tapping a placed ship focuses it (showing its centered ↻ button);
+        // touch-drag moves it smoothly across the sea.
+        if (existing && isMobilePortrait()) {
+          focusedPlacedShipId = existing.shipId;
+          renderDeployState(playerId);
+          return;
+        }
+
+        // Desktop: clicking an existing ship picks it up to reposition
         if (existing && (!selected || existing.shipId !== selected)) {
           const previewAttempt = selected ? activeDraft.preview(row, col) : null;
           if (!previewAttempt || !previewAttempt.valid) {
             activeDraft.pickUpAt(row, col);
+            focusedPlacedShipId = null;
             Audio.playRotate();
             hoverCoord = { playerId, row, col };
             renderDeployState(playerId);
@@ -1028,6 +1208,7 @@
         if (selected) {
           const res = activeDraft.tryPlace(row, col);
           if (res.ok) {
+            focusedPlacedShipId = res.shipId;
             Audio.playPlace();
             renderDeployState(playerId);
           }
@@ -1041,9 +1222,135 @@
         !game.isCpuTurn() &&
         game.canFireAt(playerId, row, col)
       ) {
-        handleFireShot(playerId, row, col);
+        if (game.state.options.confirmToFire) {
+          if (
+            aimedTarget &&
+            aimedTarget.defenderId === playerId &&
+            aimedTarget.row === row &&
+            aimedTarget.col === col
+          ) {
+            handleFireShot(playerId, row, col);
+          } else {
+            setAimedTarget(playerId, row, col);
+          }
+        } else {
+          handleFireShot(playerId, row, col);
+        }
       }
     });
+
+    // Touch-drag repositioning of placed ships during mobile portrait deployment
+    cellsEl.addEventListener(
+      'touchstart',
+      (ev) => {
+        if (!isMobilePortrait() || !activeDraft) return;
+        const isMyDeploy =
+          (playerId === 1 && game.state.phase === PHASES.P1_DEPLOY) ||
+          (playerId === 2 && game.state.phase === PHASES.P2_DEPLOY);
+        if (!isMyDeploy || ev.touches.length !== 1) return;
+
+        const touch = ev.touches[0];
+        const el = document.elementFromPoint(touch.clientX, touch.clientY);
+        if (el && el.closest('.ship-rotate-btn')) return;
+        const cell = el ? el.closest('.sea-cell') : null;
+        if (!cell) return;
+
+        const row = Number(cell.dataset.row);
+        const col = Number(cell.dataset.col);
+        const existing = activeDraft.getShipAt(row, col);
+        if (!existing) return;
+
+        touchDrag = {
+          playerId,
+          ship: { ...existing },
+          offsetRow: row - existing.row,
+          offsetCol: col - existing.col,
+          moved: false,
+          lastValidRow: existing.row,
+          lastValidCol: existing.col
+        };
+        focusedPlacedShipId = existing.shipId;
+      },
+      { passive: true }
+    );
+
+    cellsEl.addEventListener(
+      'touchmove',
+      (ev) => {
+        if (!touchDrag || touchDrag.playerId !== playerId || !activeDraft) return;
+        ev.preventDefault();
+        const touch = ev.touches[0];
+        const gridRect = els.gridWraps[playerId].getBoundingClientRect();
+        const cellW = gridRect.width / Rules.BOARD_SIZE;
+        const cellH = gridRect.height / Rules.BOARD_SIZE;
+        const rawRow = Math.floor((touch.clientY - gridRect.top) / cellH) - touchDrag.offsetRow;
+        const rawCol = Math.floor((touch.clientX - gridRect.left) / cellW) - touchDrag.offsetCol;
+
+        const maxR =
+          touchDrag.ship.orientation === 'V'
+            ? Rules.BOARD_SIZE - touchDrag.ship.length
+            : Rules.BOARD_SIZE - 1;
+        const maxC =
+          touchDrag.ship.orientation === 'H'
+            ? Rules.BOARD_SIZE - touchDrag.ship.length
+            : Rules.BOARD_SIZE - 1;
+        const clampedRow = Math.max(0, Math.min(maxR, rawRow));
+        const clampedCol = Math.max(0, Math.min(maxC, rawCol));
+
+        if (!touchDrag.moved && (clampedRow !== touchDrag.ship.row || clampedCol !== touchDrag.ship.col)) {
+          touchDrag.moved = true;
+          activeDraft.removeShip(touchDrag.ship.shipId);
+          activeDraft.setOrientation(touchDrag.ship.orientation);
+          renderShipsOnBoard(playerId, activeDraft.getPlacements(), {
+            highlightSunk: false,
+            showRotateHandles: true
+          });
+        }
+
+        if (touchDrag.moved) {
+          hoverCoord = { playerId, row: clampedRow, col: clampedCol };
+          dragShipId = touchDrag.ship.shipId;
+          const prev = activeDraft.preview(
+            clampedRow,
+            clampedCol,
+            touchDrag.ship.shipId,
+            touchDrag.ship.orientation
+          );
+          if (prev && prev.valid) {
+            touchDrag.lastValidRow = clampedRow;
+            touchDrag.lastValidCol = clampedCol;
+          }
+          renderGhostPreview();
+        }
+      },
+      { passive: false }
+    );
+
+    const finishTouchDrag = () => {
+      if (!touchDrag || touchDrag.playerId !== playerId || !activeDraft) return;
+      const td = touchDrag;
+      touchDrag = null;
+      dragShipId = null;
+      hoverCoord = null;
+
+      if (td.moved) {
+        const res = activeDraft.tryPlace(
+          td.lastValidRow,
+          td.lastValidCol,
+          td.ship.shipId,
+          td.ship.orientation
+        );
+        if (!res.ok) {
+          activeDraft.tryPlace(td.ship.row, td.ship.col, td.ship.shipId, td.ship.orientation);
+        }
+        focusedPlacedShipId = td.ship.shipId;
+        Audio.playPlace();
+        renderDeployState(playerId);
+      }
+    };
+
+    cellsEl.addEventListener('touchend', finishTouchDrag);
+    cellsEl.addEventListener('touchcancel', finishTouchDrag);
 
     // Drag-and-drop placement from the ship dock
     cellsEl.addEventListener('dragover', (ev) => {
@@ -1120,12 +1427,14 @@
       p2Name: els.inputP2Name.value,
       allowTouching: !els.optNoTouching.checked,
       randomFirstPlayer: els.optRandomFirst.checked,
-      bonusTurnOnHit: els.optBonusTurn.checked
+      bonusTurnOnHit: els.optBonusTurn.checked,
+      confirmToFire: Boolean(els.optConfirmFire && els.optConfirmFire.checked)
     });
     activeDraft =
       game.state.phase === PHASES.P1_DEPLOY
         ? Placement.createPlacementDraft({ allowTouching: game.state.options.allowTouching })
         : null;
+    focusedPlacedShipId = null;
     hoverCoord = null;
     renderAll();
   });
@@ -1136,6 +1445,7 @@
       activeDraft = Placement.createPlacementDraft({
         allowTouching: game.state.options.allowTouching
       });
+      focusedPlacedShipId = null;
       hoverCoord = null;
       renderAll();
     }
@@ -1144,6 +1454,14 @@
   els.btnRotate.addEventListener('click', () => {
     if (!activeDraft) return;
     const pid = game.state.phase === PHASES.P1_DEPLOY ? 1 : 2;
+    if (!activeDraft.getSelectedShipId() && focusedPlacedShipId) {
+      const res = activeDraft.rotateShipInPlace(focusedPlacedShipId);
+      if (res.ok) {
+        Audio.playRotate();
+        renderDeployState(pid);
+      }
+      return;
+    }
     activeDraft.toggleOrientation();
     Audio.playRotate();
     renderDeployDock(pid);
@@ -1154,6 +1472,7 @@
     if (!activeDraft) return;
     const pid = game.state.phase === PHASES.P1_DEPLOY ? 1 : 2;
     activeDraft.randomize();
+    focusedPlacedShipId = Rules.FLEET[0].id;
     Audio.playPlace();
     renderDeployState(pid);
   });
@@ -1162,6 +1481,7 @@
     if (!activeDraft) return;
     const pid = game.state.phase === PHASES.P1_DEPLOY ? 1 : 2;
     activeDraft.clear();
+    focusedPlacedShipId = null;
     Audio.playRotate();
     renderDeployState(pid);
   });
@@ -1200,6 +1520,7 @@
     const key = ev.key.toLowerCase();
     if (key === 'escape') {
       els.rulesModal.classList.add('hidden');
+      if (els.mobileMenuModal) els.mobileMenuModal.classList.add('hidden');
       els.themePopover.classList.add('hidden');
       els.btnTheme.setAttribute('aria-expanded', 'false');
       hideSunkPopup();
@@ -1279,6 +1600,83 @@
     updateRulesSummary();
   });
 
+  if (els.rulesOptConfirmFire) {
+    els.rulesOptConfirmFire.addEventListener('change', () => {
+      const enabled = els.rulesOptConfirmFire.checked;
+      game.setConfirmToFire(enabled);
+      if (els.optConfirmFire) els.optConfirmFire.checked = enabled;
+      if (!enabled) clearAimedTarget();
+      updateRulesSummary();
+      renderAll();
+    });
+  }
+
+  const triggerConfirmedFire = () => {
+    if (
+      aimedTarget &&
+      game.state.phase === PHASES.BATTLE_TURN &&
+      !game.isCpuTurn() &&
+      game.canFireAt(aimedTarget.defenderId, aimedTarget.row, aimedTarget.col)
+    ) {
+      handleFireShot(aimedTarget.defenderId, aimedTarget.row, aimedTarget.col);
+    }
+  };
+
+  if (els.btnMobileFire) els.btnMobileFire.addEventListener('click', triggerConfirmedFire);
+  if (els.btnDesktopFire) els.btnDesktopFire.addEventListener('click', triggerConfirmedFire);
+
+  if (els.btnMobileMenu) {
+    els.btnMobileMenu.addEventListener('click', () => {
+      els.mobileMenuModal.classList.remove('hidden');
+    });
+  }
+  if (els.btnCloseMobileMenu) {
+    els.btnCloseMobileMenu.addEventListener('click', () => {
+      els.mobileMenuModal.classList.add('hidden');
+    });
+  }
+  if (els.mobileMenuModal) {
+    els.mobileMenuModal.addEventListener('click', (ev) => {
+      if (ev.target === els.mobileMenuModal) {
+        els.mobileMenuModal.classList.add('hidden');
+      }
+    });
+  }
+  if (els.btnMobileSound) {
+    els.btnMobileSound.addEventListener('click', () => {
+      Audio.toggleMute();
+      syncSoundButton();
+    });
+  }
+  if (els.btnMobileRules) {
+    els.btnMobileRules.addEventListener('click', () => {
+      els.mobileMenuModal.classList.add('hidden');
+      updateRulesSummary();
+      els.rulesModal.classList.remove('hidden');
+    });
+  }
+  if (els.btnMobileNewGame) {
+    els.btnMobileNewGame.addEventListener('click', () => {
+      els.mobileMenuModal.classList.add('hidden');
+      els.btnNewGame.click();
+    });
+  }
+  if (els.btnMobileVictory) {
+    els.btnMobileVictory.addEventListener('click', () => {
+      if (game.state.phase === PHASES.GAME_OVER) {
+        els.victoryModal.classList.remove('hidden');
+      }
+    });
+  }
+
+  if (mobilePortraitMQ && mobilePortraitMQ.addEventListener) {
+    mobilePortraitMQ.addEventListener('change', () => {
+      syncViewportLayoutClasses();
+      cannonFX.resize();
+      renderAll();
+    });
+  }
+
   els.btnCloseRules.addEventListener('click', () => {
     els.rulesModal.classList.add('hidden');
   });
@@ -1332,6 +1730,7 @@
   if (els.appVersion) {
     els.appVersion.textContent = APP_VERSION;
   }
+  syncViewportLayoutClasses();
   buildBoardDOM(1);
   buildBoardDOM(2);
   bindSeaEvents(1);
@@ -1341,4 +1740,16 @@
   initCannonStyle();
   syncSoundButton();
   renderAll();
+
+  // Register offline PWA Service Worker when served over HTTPS or localhost (never on file://)
+  if (
+    'serviceWorker' in navigator &&
+    (location.protocol === 'https:' ||
+      location.hostname === 'localhost' ||
+      location.hostname === '127.0.0.1')
+  ) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
 })(window);

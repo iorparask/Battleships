@@ -56,7 +56,7 @@
       if (!rect || rect.width <= 0) return;
       const cx = rect.left + rect.width * 0.5;
       const cy = rect.top + rect.height * 0.5;
-      parked.baseSize = clamp(rect.width * 0.42, 145, 320);
+      parked.baseSize = clamp(rect.width * 0.42, 118, 320);
       clear();
       drawCannon(cx, cy, 1, parked.angle, 0, parked.baseSize, 1);
     }
@@ -561,6 +561,7 @@
         seaWidth,
         cellSize,
         facingDir, // +1 (Left -> Right) or -1 (Right -> Left)
+        neutralAngle, // Optional explicit start angle (e.g., -PI/2 or +PI/2 in portrait mode)
         isHit,
         isSunk,
         keepDeployed,
@@ -568,14 +569,16 @@
       } = params;
 
       const alreadyDeployed = Boolean(prevParked && prevParked.playerId === shooterId);
-      const baseSize = clamp(seaWidth * 0.42, 145, 320);
-      const fxScale = clamp(cellSize / 42, 1, 2.1);
+      const baseSize = clamp(seaWidth * 0.42, 118, 320);
+      const fxScale = clamp(cellSize / 42, 0.78, 2.1);
       const muzzleDist = (cannonStyle === 'modern' ? 84 : 78) * (baseSize / 150);
-      const startAngle = alreadyDeployed
-        ? prevParked.angle
-        : facingDir >= 0
-          ? 0
-          : Math.PI;
+      const defaultAngle =
+        typeof neutralAngle === 'number'
+          ? neutralAngle
+          : facingDir >= 0
+            ? 0
+            : Math.PI;
+      const startAngle = alreadyDeployed ? prevParked.angle : defaultAngle;
       const targetAngle = Math.atan2(targetY - originY, targetX - originX);
 
       // Compute muzzle world position at firing angle
@@ -939,8 +942,8 @@
             }
 
             // Dramatic top-down perspective scale: small -> large at apex -> small
-            const minBallR = clamp(cellSize * 0.19, 8, 17);
-            const maxBallR = clamp(cellSize * 0.62, 25, 54);
+            const minBallR = clamp(cellSize * 0.2, 6.5, 17);
+            const maxBallR = clamp(cellSize * 0.62, 20, 54);
             const ballRadius = lerp(minBallR, maxBallR, Math.pow(heightFactor, 0.9));
             const ballGrad = ctx.createRadialGradient(
               ballX - ballRadius * 0.32,

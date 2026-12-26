@@ -189,6 +189,62 @@
         if (existed) selectedShipId = shipId;
         return existed;
       },
+      /**
+       * Rotates an already-placed ship 90 degrees around its midpoint, nudging
+       * cleanly inside board boundaries (and nearby open cells if adjacent to another ship).
+       */
+      rotateShipInPlace(shipId) {
+        const ship = getPlacement(shipId);
+        if (!ship) return { ok: false, reason: 'Ship not placed' };
+
+        const nextOrient = ship.orientation === 'H' ? 'V' : 'H';
+        const len = ship.length;
+        const centerRow = ship.row + (ship.orientation === 'V' ? (len - 1) / 2 : 0);
+        const centerCol = ship.col + (ship.orientation === 'H' ? (len - 1) / 2 : 0);
+
+        const maxRow = nextOrient === 'V' ? Rules.BOARD_SIZE - len : Rules.BOARD_SIZE - 1;
+        const maxCol = nextOrient === 'H' ? Rules.BOARD_SIZE - len : Rules.BOARD_SIZE - 1;
+        const idealRow = Math.max(
+          0,
+          Math.min(maxRow, Math.round(centerRow - (nextOrient === 'V' ? (len - 1) / 2 : 0)))
+        );
+        const idealCol = Math.max(
+          0,
+          Math.min(maxCol, Math.round(centerCol - (nextOrient === 'H' ? (len - 1) / 2 : 0)))
+        );
+
+        // Try ideal midpoint first, then small offsets around it sorted by distance
+        const offsets = [];
+        for (let dr = -2; dr <= 2; dr++) {
+          for (let dc = -2; dc <= 2; dc++) {
+            offsets.push({ dr, dc, dist: dr * dr + dc * dc });
+          }
+        }
+        offsets.sort((a, b) => a.dist - b.dist);
+
+        for (let i = 0; i < offsets.length; i++) {
+          const r = idealRow + offsets[i].dr;
+          const c = idealCol + offsets[i].dc;
+          const check = Rules.canPlaceShip(placements, shipId, r, c, len, nextOrient, opts);
+          if (check.valid) {
+            placements = placements.map((p) =>
+              p.shipId === shipId
+                ? {
+                    ...p,
+                    row: r,
+                    col: c,
+                    orientation: nextOrient,
+                    cells: check.cells
+                  }
+                : p
+            );
+            orientation = nextOrient;
+            return { ok: true, shipId, row: r, col: c, orientation: nextOrient };
+          }
+        }
+
+        return { ok: false, reason: 'No room to rotate here' };
+      },
       randomize(rng) {
         placements = generateRandomFleet(opts, rng);
         selectedShipId = null;

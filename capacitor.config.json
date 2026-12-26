@@ -1,0 +1,9 @@
+{
+  "appId": "com.iorparask.battleships",
+  "appName": "Battleships",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#0a1929",
+    "allowMixedContent": false
+  }
+}
