@@ -4,7 +4,7 @@
   const { Rules, Placement, State, AI, ShipsSVG, Audio, CannonFX } = global.Battleship;
   const { PHASES } = State;
 
-  const APP_VERSION = '20261226.7';
+  const APP_VERSION = '20261226.8';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -1865,15 +1865,28 @@
   syncSoundButton();
   renderAll();
 
-  // Register offline PWA Service Worker when served over HTTPS or localhost (never on file://)
+  // Register offline PWA Service Worker with updateViaCache:'none' + auto-reload on new version
   if (
     'serviceWorker' in navigator &&
     (location.protocol === 'https:' ||
       location.hostname === 'localhost' ||
       location.hostname === '127.0.0.1')
   ) {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let swReloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || swReloading) return;
+      swReloading = true;
+      location.reload();
+    });
+
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker
+        .register('./sw.js', { updateViaCache: 'none' })
+        .then((reg) => {
+          reg.update().catch(() => {});
+        })
+        .catch(() => {});
     });
   }
 })(window);

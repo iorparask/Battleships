@@ -54,8 +54,12 @@
   }
 
   /**
-   * Top-down 19th-century wooden sailing warships (Age of Sail) in horizontal coordinate space.
-   * Even the submarine ("Nautilus") features a 19th-century Fulton-inspired copper/timber hull with a deck sail!
+   * Top-down 19th-century vessels with distinct silhouettes & rigging per class:
+   * - Man-of-War (5): Wide dark-walnut flagship, gilded stern gallery, protruding broadside cannons, 3 square sails + crimson flagship band
+   * - Frigate (4): Sleek oak warship with black-and-white gunport trim, 2 square sails + angled stern spanker + blue naval pennant
+   * - Brigantine (3): Mahogany raider with asymmetric rig (1 square foresail + 1 swept diagonal gaff mainsail)
+   * - Nautilus (3): Riveted copper & brass 19th-century submersible with ram prow & viewport cupola (no sail)
+   * - Schooner (2): Swift honey-teak cutter with pure triangular fore-and-aft wing sails (no square sails)
    */
   function getClassicShipMarkup(shipId, length, uid) {
     const sockets = renderPegSockets(length, true);
@@ -63,174 +67,239 @@
 
     switch (shipId) {
       case 'carrier':
-        // 500 x 100 — 1st-Rate Man-of-War (3-masted Ship of the Line)
+        // 500 x 100 — 1st-Rate Man-of-War (massive broadside flagship)
         return `
           <defs>
             <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#8A562E"/>
-              <stop offset="50%" stop-color="#6B3F1E"/>
-              <stop offset="100%" stop-color="#472811"/>
+              <stop offset="0%" stop-color="#6E4122"/>
+              <stop offset="50%" stop-color="#4D2B14"/>
+              <stop offset="100%" stop-color="#2F1809"/>
             </linearGradient>
           </defs>
-          <!-- Long wooden bowsprit & jibboom -->
-          <line x1="436" y1="50" x2="496" y2="50" stroke="#4D2C14" stroke-width="5.5" stroke-linecap="round"/>
-          <!-- Small triangular jib sail on bowsprit -->
-          <path d="M 442,50 Q 466,35 490,49 Q 468,54 442,50 Z" fill="#F3E9D2" stroke="#8C7450" stroke-width="1.6"/>
-          <!-- Broad oak warship hull with ornate flat stern gallery -->
-          <path d="M 16,22 L 58,15 L 352,15 C 404,17 444,32 458,50 C 444,68 404,83 352,85 L 58,85 L 16,78 Z"
-                fill="url(#${gid})" stroke="#2C180A" stroke-width="3.8" stroke-linejoin="round"/>
-          <!-- Planked teak main deck -->
-          <path d="M 28,28 L 66,23 L 348,23 C 392,25 426,37 440,50 C 426,63 392,75 348,77 L 66,77 L 28,72 Z"
-                fill="#B88754" stroke="#6E4624" stroke-width="1.8"/>
-          <!-- Deck planking lines -->
-          <g stroke="#8E6034" stroke-width="1.2" opacity="0.55">
-            <line x1="36" y1="36" x2="412" y2="36"/>
-            <line x1="32" y1="50" x2="434" y2="50"/>
-            <line x1="36" y1="64" x2="412" y2="64"/>
+          <!-- Heavy protruding brass broadside cannon barrels -->
+          <g stroke="#24180E" stroke-width="3.4" stroke-linecap="round">
+            <line x1="112" y1="15" x2="112" y2="7"/><line x1="154" y1="14" x2="154" y2="6"/>
+            <line x1="196" y1="14" x2="196" y2="6"/><line x1="238" y1="14" x2="238" y2="6"/>
+            <line x1="280" y1="14" x2="280" y2="6"/><line x1="322" y1="15" x2="322" y2="7"/>
+            <line x1="364" y1="18" x2="364" y2="11"/>
+            <line x1="112" y1="85" x2="112" y2="93"/><line x1="154" y1="86" x2="154" y2="94"/>
+            <line x1="196" y1="86" x2="196" y2="94"/><line x1="238" y1="86" x2="238" y2="94"/>
+            <line x1="280" y1="86" x2="280" y2="94"/><line x1="322" y1="85" x2="322" y2="93"/>
+            <line x1="364" y1="82" x2="364" y2="89"/>
           </g>
-          <!-- Ornate gilded stern castle / quarterdeck -->
-          <rect x="19" y="25" width="48" height="50" rx="4" fill="#7D4C25" stroke="#D9A844" stroke-width="2.4"/>
-          <line x1="25" y1="30" x2="25" y2="70" stroke="#F0C764" stroke-width="2.5"/>
-          <!-- Broadside cannon ports along both sides -->
-          <g fill="#261409">
-            <rect x="108" y="13" width="12" height="4" rx="1"/><rect x="158" y="13" width="12" height="4" rx="1"/>
-            <rect x="208" y="13" width="12" height="4" rx="1"/><rect x="258" y="13" width="12" height="4" rx="1"/>
-            <rect x="308" y="13" width="12" height="4" rx="1"/>
-            <rect x="108" y="83" width="12" height="4" rx="1"/><rect x="158" y="83" width="12" height="4" rx="1"/>
-            <rect x="208" y="83" width="12" height="4" rx="1"/><rect x="258" y="83" width="12" height="4" rx="1"/>
-            <rect x="308" y="83" width="12" height="4" rx="1"/>
+          <!-- Long bowsprit & twin triangular jib sails -->
+          <line x1="428" y1="50" x2="496" y2="50" stroke="#3B200E" stroke-width="5.5" stroke-linecap="round"/>
+          <path d="M 434,50 Q 456,31 476,48 Q 456,55 434,50 Z" fill="#F6EEDB" stroke="#8C7450" stroke-width="1.5"/>
+          <path d="M 464,50 Q 480,36 494,49 Q 480,55 464,50 Z" fill="#EFE4CB" stroke="#8C7450" stroke-width="1.4"/>
+          <!-- Wide heavy Ship-of-the-Line oak hull -->
+          <path d="M 14,19 L 64,13 L 348,13 C 402,15 442,30 458,50 C 442,70 402,85 348,87 L 64,87 L 14,81 Z"
+                fill="url(#${gid})" stroke="#1E0F05" stroke-width="3.6" stroke-linejoin="round"/>
+          <!-- Crimson Royal Navy fighting bulwark inner trim -->
+          <path d="M 24,25 L 68,20 L 345,20 C 392,22 426,35 441,50 C 426,65 392,78 345,80 L 68,80 L 24,75 Z"
+                fill="#8C2622" stroke="#D9A844" stroke-width="1.4"/>
+          <!-- Planked teak gun deck -->
+          <path d="M 32,29 L 74,25 L 340,25 C 382,27 414,38 428,50 C 414,62 382,73 340,75 L 74,75 L 32,71 Z"
+                fill="#BA8A57" stroke="#6E4624" stroke-width="1.5"/>
+          <g stroke="#8E6034" stroke-width="1.1" opacity="0.55">
+            <line x1="78" y1="36" x2="404" y2="36"/><line x1="78" y1="50" x2="424" y2="50"/><line x1="78" y1="64" x2="404" y2="64"/>
           </g>
-          <!-- Three grand billowing square sails (mizzen, main, fore) -->
-          ${renderSquareSail(116, 33, 38, uid, 1)}
-          ${renderSquareSail(234, 41, 46, uid, 2)}
-          ${renderSquareSail(356, 35, 40, uid, 3)}
+          <!-- Midship deck cargo grate & lashed ship's boat -->
+          <rect x="272" y="38" width="44" height="24" rx="4" fill="#633C1C" stroke="#361E0C" stroke-width="1.6"/>
+          <ellipse cx="182" cy="50" rx="22" ry="9" fill="#9A6638" stroke="#3E230F" stroke-width="1.6"/>
+          <!-- Ornate gilded double-deck stern castle with twin golden lanterns -->
+          <rect x="16" y="21" width="58" height="58" rx="4" fill="#5D3518" stroke="#E8BA54" stroke-width="2.6"/>
+          <rect x="22" y="27" width="12" height="46" rx="2" fill="#8C2622" stroke="#F0C764" stroke-width="1.4"/>
+          <circle cx="20" cy="24" r="4.5" fill="#FDE047" stroke="#8F5E12" stroke-width="1.5"/>
+          <circle cx="20" cy="76" r="4.5" fill="#FDE047" stroke="#8F5E12" stroke-width="1.5"/>
+          <!-- Three grand billowing square sails + crimson admiral cross on mainsail & fluttering red pennant -->
+          ${renderSquareSail(114, 34, 38, uid, 1)}
+          ${renderSquareSail(234, 42, 48, uid, 2)}
+          <path d="M 248,38 L 266,38 M 257,29 L 257,47" stroke="#B91C1C" stroke-width="4" stroke-linecap="round" opacity="0.88"/>
+          <path d="M 234,50 Q 204,44 176,48 Q 202,54 234,50 Z" fill="#C92A2A"/>
+          ${renderSquareSail(358, 36, 42, uid, 3)}
           ${sockets}
         `;
 
       case 'battleship':
-        // 400 x 100 — Heavy 19th-Century Frigate (sleek 3-masted warship)
+        // 400 x 100 — Fast Nelson-Chequer 19th-Century Frigate (2 square sails + stern spanker boom)
         return `
           <defs>
             <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#915C33"/>
-              <stop offset="50%" stop-color="#704320"/>
-              <stop offset="100%" stop-color="#4A2B12"/>
+              <stop offset="0%" stop-color="#8B5A32"/>
+              <stop offset="50%" stop-color="#6B401F"/>
+              <stop offset="100%" stop-color="#3F240F"/>
+            </linearGradient>
+            <linearGradient id="frig-spanker-${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#F8F1E1"/>
+              <stop offset="100%" stop-color="#DAC9A7"/>
             </linearGradient>
           </defs>
           <!-- Bowsprit & staysail -->
-          <line x1="342" y1="50" x2="395" y2="50" stroke="#4D2C14" stroke-width="5" stroke-linecap="round"/>
-          <path d="M 348,50 Q 368,36 390,49 Q 370,54 348,50 Z" fill="#F4EAD5" stroke="#8C7450" stroke-width="1.5"/>
-          <!-- Sleek oak frigate hull -->
-          <path d="M 15,27 L 54,17 L 274,17 C 316,19 348,33 362,50 C 348,67 316,81 274,83 L 54,83 L 15,73 Z"
-                fill="url(#${gid})" stroke="#2C180A" stroke-width="3.6" stroke-linejoin="round"/>
-          <!-- Teak deck -->
-          <path d="M 27,32 L 62,25 L 270,25 C 306,27 334,38 346,50 C 334,62 306,73 270,75 L 62,75 L 27,68 Z"
-                fill="#C08F5B" stroke="#734A26" stroke-width="1.7"/>
-          <g stroke="#926336" stroke-width="1.2" opacity="0.55">
-            <line x1="34" y1="38" x2="322" y2="38"/>
-            <line x1="30" y1="50" x2="342" y2="50"/>
-            <line x1="34" y1="62" x2="322" y2="62"/>
-          </g>
-          <!-- Stern quarterdeck trim -->
-          <rect x="20" y="30" width="38" height="40" rx="4" fill="#825029" stroke="#D9A844" stroke-width="2"/>
-          <!-- Three billowing square sails -->
-          ${renderSquareSail(92, 30, 34, uid, 1)}
-          ${renderSquareSail(188, 39, 44, uid, 2)}
-          ${renderSquareSail(282, 33, 38, uid, 3)}
+          <line x1="340" y1="50" x2="395" y2="50" stroke="#452711" stroke-width="4.8" stroke-linecap="round"/>
+          <path d="M 346,50 Q 368,34 391,49 Q 369,55 346,50 Z" fill="#F5ECD8" stroke="#8C7450" stroke-width="1.5"/>
+          <!-- Sleek elongated frigate hull -->
+          <path d="M 16,28 L 54,18 L 274,18 C 316,20 348,34 362,50 C 348,66 316,80 274,82 L 54,82 L 16,72 Z"
+                fill="url(#${gid})" stroke="#221206" stroke-width="3.5" stroke-linejoin="round"/>
+          <!-- Classic white-and-black Nelson-chequer gunport stripe along both rails -->
+          <path d="M 52,20 L 278,20" stroke="#F4EFE4" stroke-width="3.4" stroke-dasharray="14 10"/>
+          <path d="M 52,80 L 278,80" stroke="#F4EFE4" stroke-width="3.4" stroke-dasharray="14 10"/>
+          <!-- Light teak main deck -->
+          <path d="M 28,33 L 62,25 L 270,25 C 306,27 334,38 346,50 C 334,62 306,73 270,75 L 62,75 L 28,67 Z"
+                fill="#C89864" stroke="#734A26" stroke-width="1.6"/>
+          <!-- Twin waist deck grates & stern wheelhouse -->
+          <rect x="134" y="38" width="32" height="24" rx="3" fill="#6E4422" stroke="#3B2210" stroke-width="1.5"/>
+          <line x1="138" y1="44" x2="162" y2="44" stroke="#3B2210" stroke-width="1.2"/>
+          <line x1="138" y1="50" x2="162" y2="50" stroke="#3B2210" stroke-width="1.2"/>
+          <line x1="138" y1="56" x2="162" y2="56" stroke="#3B2210" stroke-width="1.2"/>
+          <rect x="22" y="33" width="34" height="34" rx="4" fill="#7D4C25" stroke="#E0B44C" stroke-width="2"/>
+          <!-- Ship's helm wheel -->
+          <circle cx="44" cy="50" r="8" fill="none" stroke="#3B2210" stroke-width="2.2"/>
+          <!-- Angled stern spanker/lateen boom sail (distinct from Man-of-War!) -->
+          <line x1="100" y1="50" x2="26" y2="74" stroke="#422510" stroke-width="3.8" stroke-linecap="round"/>
+          <path d="M 100,50 Q 66,76 26,74 Q 56,56 100,50 Z" fill="url(#frig-spanker-${uid})" stroke="#8C7450" stroke-width="1.8"/>
+          <circle cx="100" cy="50" r="4.5" fill="#59351A" stroke="#2B170A" stroke-width="1.6"/>
+          <!-- Two large billowing square sails (main & fore) + royal blue naval burgee -->
+          ${renderSquareSail(192, 39, 44, uid, 1)}
+          <path d="M 192,50 Q 168,45 148,48 L 154,51 L 148,54 Q 168,55 192,50 Z" fill="#1D4ED8"/>
+          ${renderSquareSail(286, 33, 38, uid, 2)}
           ${sockets}
         `;
 
       case 'cruiser':
-        // 300 x 100 — Fast 2-Masted Brigantine
+        // 300 x 100 — Fast Mahogany Brigantine (asymmetric rig: 1 square foresail + 1 diagonal gaff mainsail)
         return `
           <defs>
             <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#9A6439"/>
-              <stop offset="50%" stop-color="#764824"/>
-              <stop offset="100%" stop-color="#4F2E14"/>
+              <stop offset="0%" stop-color="#7B3E22"/>
+              <stop offset="50%" stop-color="#5B2C16"/>
+              <stop offset="100%" stop-color="#381A0C"/>
+            </linearGradient>
+            <linearGradient id="brig-gaff-${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FAF3E3"/>
+              <stop offset="100%" stop-color="#DECBA8"/>
             </linearGradient>
           </defs>
-          <!-- Bowsprit -->
-          <line x1="250" y1="50" x2="294" y2="50" stroke="#4D2C14" stroke-width="4.5" stroke-linecap="round"/>
-          <path d="M 254,50 Q 272,38 290,49 Q 273,53 254,50 Z" fill="#F5ECD8" stroke="#8C7450" stroke-width="1.5"/>
-          <!-- Tapered wooden brigantine hull -->
-          <path d="M 16,31 L 52,19 L 194,19 C 228,21 254,35 266,50 C 254,65 228,79 194,81 L 52,81 L 16,69 Z"
-                fill="url(#${gid})" stroke="#2C180A" stroke-width="3.5" stroke-linejoin="round"/>
-          <!-- Planked deck -->
-          <path d="M 28,36 L 60,27 L 190,27 C 219,29 242,39 252,50 C 242,61 219,71 190,73 L 60,73 L 28,64 Z"
-                fill="#C79663" stroke="#784E29" stroke-width="1.6"/>
-          <line x1="34" y1="50" x2="246" y2="50" stroke="#96673A" stroke-width="1.3" opacity="0.55"/>
-          <!-- Stern helm box -->
-          <rect x="24" y="37" width="24" height="26" rx="4" fill="#7D4C25" stroke="#D4A243" stroke-width="1.8"/>
-          <!-- Two full billowing sails -->
-          ${renderSquareSail(96, 35, 42, uid, 1)}
-          ${renderSquareSail(190, 36, 44, uid, 2)}
+          <!-- Sharp bowsprit & large triangular jib -->
+          <line x1="246" y1="50" x2="295" y2="50" stroke="#3D2010" stroke-width="4.4" stroke-linecap="round"/>
+          <path d="M 244,50 Q 270,29 292,48 Q 269,56 244,50 Z" fill="#F6EEDB" stroke="#8C7450" stroke-width="1.6"/>
+          <!-- Narrow clipper-bow dark mahogany hull -->
+          <path d="M 16,33 L 48,20 L 188,20 C 224,22 252,35 266,50 C 252,65 224,78 188,80 L 48,80 L 16,67 Z"
+                fill="url(#${gid})" stroke="#1E0E06" stroke-width="3.4" stroke-linejoin="round"/>
+          <!-- Bright golden-pine deck -->
+          <path d="M 28,37 L 56,28 L 184,28 C 214,30 238,40 250,50 C 238,60 214,70 184,72 L 56,72 L 28,63 Z"
+                fill="#D6A972" stroke="#7A4C25" stroke-width="1.6"/>
+          <!-- Deck hatch & coiled rope drums -->
+          <rect x="132" y="40" width="24" height="20" rx="3" fill="#6B3D1F" stroke="#331B0B" stroke-width="1.5"/>
+          <circle cx="42" cy="40" r="5" fill="#C49A62" stroke="#5A3918" stroke-width="1.5"/>
+          <circle cx="42" cy="60" r="5" fill="#C49A62" stroke="#5A3918" stroke-width="1.5"/>
+          <!-- Swept diagonal gaff-boom mainsail (signature brigantine silhouette!) -->
+          <path d="M 118,50 Q 82,88 30,78 Q 62,56 118,50 Z" fill="rgba(20, 10, 4, 0.25)"/>
+          <line x1="118" y1="50" x2="32" y2="76" stroke="#3B200E" stroke-width="4.2" stroke-linecap="round"/>
+          <path d="M 118,50 Q 84,84 32,76 Q 66,54 118,50 Z"
+                fill="url(#brig-gaff-${uid})" stroke="#8C7450" stroke-width="2" stroke-linejoin="round"/>
+          <!-- Warm ochre reefing band on gaff sail -->
+          <path d="M 96,57 Q 76,72 52,73" stroke="#C27834" stroke-width="2.5" fill="none" opacity="0.75"/>
+          <circle cx="118" cy="50" r="5" fill="#59351A" stroke="#2B170A" stroke-width="1.8"/>
+          <!-- Single large crisp square foresail up front -->
+          ${renderSquareSail(196, 37, 45, uid, 1)}
           ${sockets}
         `;
 
       case 'submarine':
-        // 300 x 100 — 19th-Century "Nautilus" (Fulton 1800 sailing submersible: riveted copper-oak hull + canvas sail!)
+        // 300 x 100 — 19th-Century "Nautilus" (riveted copper & brass submersible — NO sail!)
         return `
           <defs>
             <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#C9884E"/>
-              <stop offset="48%" stop-color="#9A5D2E"/>
-              <stop offset="100%" stop-color="#5B3418"/>
+              <stop offset="0%" stop-color="#D18E52"/>
+              <stop offset="46%" stop-color="#9A5B2A"/>
+              <stop offset="100%" stop-color="#522D13"/>
             </linearGradient>
-            <linearGradient id="naut-sail-${uid}" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#D4C3A0"/>
-              <stop offset="55%" stop-color="#F7F0DF"/>
-              <stop offset="100%" stop-color="#E3D3B3"/>
-            </linearGradient>
+            <radialGradient id="naut-dome-${uid}" cx="38%" cy="35%" r="65%">
+              <stop offset="0%" stop-color="#F6D57C"/>
+              <stop offset="55%" stop-color="#B88232"/>
+              <stop offset="100%" stop-color="#593812"/>
+            </radialGradient>
           </defs>
-          <!-- Bronze bowsprit / ram spar -->
-          <line x1="268" y1="50" x2="294" y2="50" stroke="#A87433" stroke-width="4" stroke-linecap="round"/>
-          <!-- Wooden diving fins / hydroplanes -->
-          <rect x="44" y="16" width="16" height="68" rx="4" fill="#6E4423" stroke="#2D190B" stroke-width="2.4"/>
-          <rect x="218" y="21" width="14" height="58" rx="4" fill="#6E4423" stroke="#2D190B" stroke-width="2.4"/>
-          <!-- Riveted copper-plated 19th-century submersible teardrop hull -->
-          <path d="M 16,50 C 16,35 46,23 92,22 L 222,22 C 260,23 284,35 284,50 C 284,65 260,77 222,78 L 92,78 C 46,77 16,65 16,50 Z"
-                fill="url(#${gid})" stroke="#2B1609" stroke-width="3.6"/>
-          <!-- Copper hull seam ribs -->
-          <g stroke="#4D2912" stroke-width="2" opacity="0.65">
-            <line x1="88" y1="24" x2="88" y2="76"/>
-            <line x1="150" y1="23" x2="150" y2="77"/>
-            <line x1="212" y1="24" x2="212" y2="76"/>
+          <!-- Serrated bronze ram prow at bow -->
+          <path d="M 262,43 L 294,50 L 262,57 L 270,50 Z" fill="#C99642" stroke="#3B230D" stroke-width="2.2" stroke-linejoin="round"/>
+          <!-- Twin brass stern propeller blades & rudder -->
+          <line x1="12" y1="36" x2="12" y2="64" stroke="#B88435" stroke-width="4.5" stroke-linecap="round"/>
+          <rect x="12" y="47" width="12" height="6" rx="2" fill="#6E4423" stroke="#2B1609" stroke-width="1.5"/>
+          <!-- Heavy riveted dive planes / hydroplanes -->
+          <path d="M 52,16 L 74,20 L 74,80 L 52,84 L 46,78 L 46,22 Z" fill="#734725" stroke="#2B1609" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M 214,22 L 230,26 L 230,74 L 214,78 L 208,72 L 208,28 Z" fill="#734725" stroke="#2B1609" stroke-width="2.5" stroke-linejoin="round"/>
+          <!-- Riveted copper-plated 19th-century pressure hull -->
+          <path d="M 20,50 C 20,34 52,22 98,21 L 218,21 C 254,22 278,34 280,50 C 278,66 254,78 218,79 L 98,79 C 52,78 20,66 20,50 Z"
+                fill="url(#${gid})" stroke="#261307" stroke-width="3.6"/>
+          <!-- Oxidized verdigris copper ballast vents along sides -->
+          <rect x="76" y="25" width="46" height="6" rx="2.5" fill="#4E8A7E" stroke="#274740" stroke-width="1.2"/>
+          <rect x="76" y="69" width="46" height="6" rx="2.5" fill="#4E8A7E" stroke="#274740" stroke-width="1.2"/>
+          <!-- Iron hull reinforcing bands & rivets -->
+          <g stroke="#3B200E" stroke-width="2.4">
+            <line x1="68" y1="24" x2="68" y2="76"/>
+            <line x1="130" y1="22" x2="130" y2="78"/>
+            <line x1="196" y1="22" x2="196" y2="78"/>
+            <line x1="244" y1="26" x2="244" y2="74"/>
           </g>
-          <!-- Brass conning cupola & porthole -->
-          <ellipse cx="188" cy="50" rx="22" ry="15" fill="#B58237" stroke="#3B230D" stroke-width="2.4"/>
-          <circle cx="192" cy="50" r="7" fill="#6398B8" stroke="#3B230D" stroke-width="2"/>
-          <!-- Collapsible 19th-century surface sail mounted amidships! -->
-          <path d="M 106,15 Q 158,53 106,85 Q 124,53 106,15 Z" fill="rgba(20, 10, 4, 0.28)"/>
-          <line x1="108" y1="12" x2="108" y2="88" stroke="#3E2310" stroke-width="4.2" stroke-linecap="round"/>
-          <path d="M 109,15 Q 162,50 109,85 Q 127,50 109,15 Z"
-                fill="url(#naut-sail-${uid})" stroke="#8C7450" stroke-width="2.2" stroke-linejoin="round"/>
-          <circle cx="108" cy="50" r="5" fill="#59351A" stroke="#2B170A" stroke-width="1.8"/>
+          <!-- Dorsal iron keel spine -->
+          <line x1="36" y1="50" x2="266" y2="50" stroke="#E5B26B" stroke-width="3.2" stroke-linecap="round" opacity="0.5"/>
+          <!-- Aft riveted escape hatch -->
+          <circle cx="96" cy="50" r="13" fill="#8C592C" stroke="#361E0D" stroke-width="2.2"/>
+          <circle cx="96" cy="50" r="7" fill="#C48F45" stroke="#361E0D" stroke-width="1.6"/>
+          <!-- Central brass observation cupola with glowing cyan glass portholes -->
+          <ellipse cx="164" cy="50" rx="27" ry="18" fill="url(#naut-dome-${uid})" stroke="#361F0B" stroke-width="2.6"/>
+          <circle cx="172" cy="50" r="8.5" fill="#6EC8E8" stroke="#2D1B0A" stroke-width="2"/>
+          <circle cx="170" cy="48" r="2.8" fill="#E0F7FF" opacity="0.85"/>
+          <circle cx="151" cy="42" r="3.4" fill="#6EC8E8" stroke="#2D1B0A" stroke-width="1.4"/>
+          <circle cx="151" cy="58" r="3.4" fill="#6EC8E8" stroke="#2D1B0A" stroke-width="1.4"/>
+          <!-- Forward brass diving trim dome -->
+          <circle cx="222" cy="50" r="9.5" fill="#B88232" stroke="#361F0B" stroke-width="2"/>
           ${sockets}
         `;
 
       case 'destroyer':
       default:
-        // 200 x 100 — Fast Coastal Schooner (2 squares)
+        // 200 x 100 — Nimble Honey-Teak Schooner (pure triangular fore-and-aft wing sails, zero square sails!)
         return `
           <defs>
             <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#9E683D"/>
-              <stop offset="50%" stop-color="#7A4C27"/>
-              <stop offset="100%" stop-color="#523116"/>
+              <stop offset="0%" stop-color="#BA7E46"/>
+              <stop offset="50%" stop-color="#945D2E"/>
+              <stop offset="100%" stop-color="#613A1A"/>
+            </linearGradient>
+            <linearGradient id="sch-wing1-${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FFFBF0"/>
+              <stop offset="100%" stop-color="#E2D2B2"/>
+            </linearGradient>
+            <linearGradient id="sch-wing2-${uid}" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#F7EFE0"/>
+              <stop offset="100%" stop-color="#D8C6A2"/>
             </linearGradient>
           </defs>
-          <!-- Pointed bowsprit & jib -->
-          <line x1="158" y1="50" x2="195" y2="50" stroke="#4D2C14" stroke-width="4.2" stroke-linecap="round"/>
-          <path d="M 160,50 Q 176,37 192,49 Q 177,54 160,50 Z" fill="#F6EEDA" stroke="#8C7450" stroke-width="1.5"/>
-          <!-- Nimble oak schooner hull -->
-          <path d="M 15,32 L 46,20 L 122,20 C 148,23 166,36 174,50 C 166,64 148,77 122,80 L 46,80 L 15,68 Z"
-                fill="url(#${gid})" stroke="#2C180A" stroke-width="3.5" stroke-linejoin="round"/>
-          <!-- Planked deck -->
-          <path d="M 26,37 L 52,28 L 118,28 C 140,30 155,40 162,50 C 155,60 140,70 118,72 L 52,72 L 26,63 Z"
-                fill="#CA9A67" stroke="#7A502A" stroke-width="1.6"/>
-          <!-- Large billowing schooner sail -->
-          ${renderSquareSail(92, 36, 48, uid, 1)}
+          <!-- Sleek pointed bowsprit -->
+          <line x1="156" y1="50" x2="195" y2="50" stroke="#4D2C14" stroke-width="4" stroke-linecap="round"/>
+          <!-- Ultra-sleek tapered honey-teak racing hull -->
+          <path d="M 14,35 L 44,22 L 118,22 C 146,25 166,36 176,50 C 166,64 146,75 118,78 L 44,78 L 14,65 Z"
+                fill="url(#${gid})" stroke="#2C180A" stroke-width="3.4" stroke-linejoin="round"/>
+          <!-- Pale cedar deck & open stern cockpit -->
+          <path d="M 24,39 L 50,29 L 114,29 C 138,31 155,40 163,50 C 155,60 138,69 114,71 L 50,71 L 24,61 Z"
+                fill="#DFB682" stroke="#7A502A" stroke-width="1.5"/>
+          <rect x="26" y="40" width="20" height="20" rx="4" fill="#6E4422" stroke="#3B2210" stroke-width="1.5"/>
+          <!-- Swept fore-and-aft wing-and-wing triangular sails (instant sailboat silhouette!) -->
+          <!-- Port swept mainsail boom -->
+          <line x1="94" y1="50" x2="28" y2="14" stroke="#3B200E" stroke-width="3.8" stroke-linecap="round"/>
+          <path d="M 94,50 Q 68,14 28,14 Q 62,38 94,50 Z"
+                fill="url(#sch-wing1-${uid})" stroke="#8C7450" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M 76,34 L 44,18" stroke="#1E4B7A" stroke-width="2.2" opacity="0.75"/>
+          <!-- Starboard swept foresail / jib wing -->
+          <line x1="138" y1="50" x2="88" y2="85" stroke="#3B200E" stroke-width="3.4" stroke-linecap="round"/>
+          <path d="M 138,50 Q 124,84 88,85 Q 112,62 138,50 Z"
+                fill="url(#sch-wing2-${uid})" stroke="#8C7450" stroke-width="1.9" stroke-linejoin="round"/>
+          <!-- Bow jib -->
+          <path d="M 142,50 Q 168,36 192,49 Q 168,55 142,50 Z" fill="#FAF3E3" stroke="#8C7450" stroke-width="1.5"/>
+          <!-- Twin mast caps -->
+          <circle cx="94" cy="50" r="4.6" fill="#59351A" stroke="#2B170A" stroke-width="1.6"/>
+          <circle cx="138" cy="50" r="4.2" fill="#59351A" stroke="#2B170A" stroke-width="1.6"/>
           ${sockets}
         `;
     }
