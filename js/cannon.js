@@ -129,7 +129,8 @@
     }
 
     /**
-     * Draws a top-down modern twin-barrel armored battleship gun turret (Iowa/modern naval style).
+     * Draws a top-down modern single-barrel stealth/armored battleship deck gun turret
+     * (Mark 45 / modern naval gun style).
      */
     function drawModernBattleshipTurret(cx, cy, scale, angle, recoilPx, baseSize, emergeProgress) {
       if (scale <= 0.01) return;
@@ -184,107 +185,107 @@
         ctx.fill();
       }
 
-      // Rotate turret + twin barrels toward target
+      // Rotate turret + single heavy modern barrel toward target
       ctx.rotate(angle);
 
-      // Twin parallel rifled heavy battleship barrels (with recoil)
+      // Single heavy centered rifled naval gun barrel (with recoil)
       ctx.save();
       ctx.translate(-recoilPx * s, 0);
 
-      const barrelOffsets = [-11, 11];
-      for (let i = 0; i < barrelOffsets.length; i++) {
-        const by = barrelOffsets[i] * s;
+      // Barrel drop shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      ctx.beginPath();
+      ctx.roundRect(18 * s, -5.5 * s, 72 * s, 15 * s, 3 * s);
+      ctx.fill();
 
-        // Barrel shadow
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
-        ctx.beginPath();
-        ctx.roundRect(16 * s, by - 4 * s, 66 * s, 11 * s, 2 * s);
-        ctx.fill();
+      // Main tapered matte battleship-steel gun barrel
+      const bGrad = ctx.createLinearGradient(0, -9 * s, 0, 9 * s);
+      bGrad.addColorStop(0, '#626E7B');
+      bGrad.addColorStop(0.28, '#A6B3C0');
+      bGrad.addColorStop(0.62, '#4A5561');
+      bGrad.addColorStop(1, '#232A32');
 
-        // Main tapered matte battleship-steel gun barrel
-        const bGrad = ctx.createLinearGradient(0, by - 6 * s, 0, by + 6 * s);
-        bGrad.addColorStop(0, '#626E7B');
-        bGrad.addColorStop(0.28, '#9BA7B4');
-        bGrad.addColorStop(0.62, '#4A5561');
-        bGrad.addColorStop(1, '#262D35');
+      ctx.beginPath();
+      ctx.moveTo(16 * s, -8.2 * s);
+      ctx.lineTo(82 * s, -5.6 * s);
+      ctx.lineTo(84 * s, -7.2 * s); // Slotted muzzle brake rear flare
+      ctx.lineTo(90 * s, -6.8 * s);
+      ctx.lineTo(90 * s, 6.8 * s);
+      ctx.lineTo(84 * s, 7.2 * s);
+      ctx.lineTo(82 * s, 5.6 * s);
+      ctx.lineTo(16 * s, 8.2 * s);
+      ctx.closePath();
+      ctx.fillStyle = bGrad;
+      ctx.fill();
+      ctx.strokeStyle = '#161C22';
+      ctx.lineWidth = 1.8 * s;
+      ctx.stroke();
 
-        ctx.beginPath();
-        ctx.moveTo(16 * s, by - 5.6 * s);
-        ctx.lineTo(79 * s, by - 4.3 * s);
-        ctx.lineTo(82 * s, by - 5.2 * s);
-        ctx.lineTo(84 * s, by - 4.6 * s);
-        ctx.lineTo(84 * s, by + 4.6 * s);
-        ctx.lineTo(82 * s, by + 5.2 * s);
-        ctx.lineTo(79 * s, by + 4.3 * s);
-        ctx.lineTo(16 * s, by + 5.6 * s);
-        ctx.closePath();
-        ctx.fillStyle = bGrad;
-        ctx.fill();
-        ctx.strokeStyle = '#181E24';
-        ctx.lineWidth = 1.6 * s;
-        ctx.stroke();
-
-        // Mid-barrel bore evacuator / fume extractor sleeve
-        ctx.fillStyle = '#535F6C';
-        ctx.strokeStyle = '#1F262D';
-        ctx.lineWidth = 1.4 * s;
-        ctx.beginPath();
-        ctx.roundRect(47 * s, by - 6.2 * s, 14 * s, 12.4 * s, 2.5 * s);
-        ctx.fill();
-        ctx.stroke();
-
-        // Top metallic specular ridge
-        ctx.beginPath();
-        ctx.moveTo(20 * s, by - 2.3 * s);
-        ctx.lineTo(78 * s, by - 1.8 * s);
-        ctx.strokeStyle = 'rgba(240, 248, 255, 0.36)';
-        ctx.lineWidth = 1.8 * s;
-        ctx.stroke();
-
-        // Dark rifled muzzle bore
-        ctx.beginPath();
-        ctx.ellipse(83 * s, by, 1.8 * s, 3.3 * s, 0, 0, Math.PI * 2);
-        ctx.fillStyle = '#090C0F';
-        ctx.fill();
-      }
-      ctx.restore();
-
-      // Reinforced blast bags / gunport mantlets at turret face
-      ctx.fillStyle = '#252C34';
-      ctx.strokeStyle = '#13171C';
+      // Thermal shroud & mid-barrel bore evacuator / fume extractor sleeve
+      ctx.fillStyle = '#556270';
+      ctx.strokeStyle = '#1D242B';
       ctx.lineWidth = 1.6 * s;
       ctx.beginPath();
-      ctx.roundRect(18 * s, -17.5 * s, 10 * s, 13 * s, 3 * s);
-      ctx.roundRect(18 * s, 4.5 * s, 10 * s, 13 * s, 3 * s);
+      ctx.roundRect(48 * s, -8.6 * s, 16 * s, 17.2 * s, 3 * s);
       ctx.fill();
       ctx.stroke();
 
-      // Optical rangefinder side pods (classic modern battleship turret ears)
+      // Muzzle brake vent slots
+      ctx.fillStyle = '#151A20';
+      ctx.fillRect(85.2 * s, -5.2 * s, 2.2 * s, 3.2 * s);
+      ctx.fillRect(85.2 * s, 2.0 * s, 2.2 * s, 3.2 * s);
+
+      // Top metallic specular ridge
+      ctx.beginPath();
+      ctx.moveTo(22 * s, -3.2 * s);
+      ctx.lineTo(80 * s, -2.2 * s);
+      ctx.strokeStyle = 'rgba(240, 248, 255, 0.4)';
+      ctx.lineWidth = 2.2 * s;
+      ctx.stroke();
+
+      // Dark rifled muzzle bore
+      ctx.beginPath();
+      ctx.ellipse(89.5 * s, 0, 2.2 * s, 4.4 * s, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#090C0F';
+      ctx.fill();
+
+      ctx.restore();
+
+      // Reinforced armored gun mantlet / blast shield at turret front face
+      ctx.fillStyle = '#252C34';
+      ctx.strokeStyle = '#13171C';
+      ctx.lineWidth = 1.8 * s;
+      ctx.beginPath();
+      ctx.roundRect(17 * s, -12.5 * s, 12 * s, 25 * s, 3.5 * s);
+      ctx.fill();
+      ctx.stroke();
+
+      // Optical / radar side sensor pods
       ctx.fillStyle = '#4B5663';
       ctx.strokeStyle = '#1D242B';
       ctx.lineWidth = 1.8 * s;
       ctx.beginPath();
-      ctx.roundRect(-24 * s, -35 * s, 14 * s, 10 * s, 3 * s);
-      ctx.roundRect(-24 * s, 25 * s, 14 * s, 10 * s, 3 * s);
+      ctx.roundRect(-22 * s, -33 * s, 13 * s, 9 * s, 2.5 * s);
+      ctx.roundRect(-22 * s, 24 * s, 13 * s, 9 * s, 2.5 * s);
       ctx.fill();
       ctx.stroke();
 
-      // Sloped polygonal armored gunhouse
+      // Faceted stealth polygonal armored gunhouse
       const houseGrad = ctx.createLinearGradient(0, -30 * s, 0, 30 * s);
       houseGrad.addColorStop(0, '#8A97A5');
-      houseGrad.addColorStop(0.26, '#A3B0BD');
+      houseGrad.addColorStop(0.26, '#A7B4C2');
       houseGrad.addColorStop(0.58, '#697684');
-      houseGrad.addColorStop(1, '#3D4752');
+      houseGrad.addColorStop(1, '#3A444F');
 
       ctx.beginPath();
-      ctx.moveTo(-40 * s, -22 * s);
-      ctx.lineTo(-26 * s, -29 * s);
-      ctx.lineTo(14 * s, -27 * s);
-      ctx.lineTo(24 * s, -18 * s);
-      ctx.lineTo(24 * s, 18 * s);
-      ctx.lineTo(14 * s, 27 * s);
-      ctx.lineTo(-26 * s, 29 * s);
-      ctx.lineTo(-40 * s, 22 * s);
+      ctx.moveTo(-40 * s, -20 * s);
+      ctx.lineTo(-24 * s, -29 * s);
+      ctx.lineTo(10 * s, -26 * s);
+      ctx.lineTo(24 * s, -15 * s);
+      ctx.lineTo(24 * s, 15 * s);
+      ctx.lineTo(10 * s, 26 * s);
+      ctx.lineTo(-24 * s, 29 * s);
+      ctx.lineTo(-40 * s, 20 * s);
       ctx.closePath();
       ctx.fillStyle = houseGrad;
       ctx.fill();
@@ -292,43 +293,137 @@
       ctx.lineWidth = 2.4 * s;
       ctx.stroke();
 
-      // Upper beveled roof armor plate
+      // Upper beveled stealth roof armor plate
       ctx.beginPath();
-      ctx.moveTo(-31 * s, -16 * s);
-      ctx.lineTo(-20 * s, -21 * s);
-      ctx.lineTo(10 * s, -19 * s);
-      ctx.lineTo(16 * s, -12 * s);
-      ctx.lineTo(16 * s, 12 * s);
-      ctx.lineTo(10 * s, 19 * s);
-      ctx.lineTo(-20 * s, 21 * s);
-      ctx.lineTo(-31 * s, 16 * s);
+      ctx.moveTo(-31 * s, -14 * s);
+      ctx.lineTo(-19 * s, -20 * s);
+      ctx.lineTo(7 * s, -18 * s);
+      ctx.lineTo(15 * s, -10 * s);
+      ctx.lineTo(15 * s, 10 * s);
+      ctx.lineTo(7 * s, 18 * s);
+      ctx.lineTo(-19 * s, 20 * s);
+      ctx.lineTo(-31 * s, 14 * s);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(205, 218, 232, 0.16)';
+      ctx.fillStyle = 'rgba(215, 228, 242, 0.16)';
       ctx.fill();
       ctx.strokeStyle = 'rgba(20, 28, 36, 0.55)';
       ctx.lineWidth = 1.6 * s;
       ctx.stroke();
 
-      // Naval ID stripe & twin hatches + fire-control sensor dome on roof
+      // Naval ID stripe, crew hatches & fire-control radar dome on roof
       ctx.fillStyle = '#E0A83B';
-      ctx.fillRect(-35 * s, -13 * s, 4.5 * s, 26 * s);
+      ctx.fillRect(-35 * s, -12 * s, 4.5 * s, 24 * s);
 
       ctx.fillStyle = '#38424D';
       ctx.strokeStyle = '#1B2229';
       ctx.lineWidth = 1.5 * s;
       ctx.beginPath();
-      ctx.roundRect(-18 * s, -13 * s, 13 * s, 10 * s, 2 * s);
-      ctx.roundRect(-18 * s, 3 * s, 13 * s, 10 * s, 2 * s);
+      ctx.roundRect(-19 * s, -12.5 * s, 13 * s, 9.5 * s, 2 * s);
+      ctx.roundRect(-19 * s, 3 * s, 13 * s, 9.5 * s, 2 * s);
       ctx.fill();
       ctx.stroke();
 
-      // Fire-control radar dome
       ctx.beginPath();
       ctx.arc(3 * s, 0, 6.2 * s, 0, Math.PI * 2);
       ctx.fillStyle = '#7E8C9A';
       ctx.fill();
       ctx.strokeStyle = '#222A32';
       ctx.lineWidth = 1.6 * s;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    /**
+     * Draws a modern pointed naval artillery shell / guided projectile in top-down flight,
+     * oriented along flightAngle and scaled with overhead altitude.
+     */
+    function drawModernProjectile(x, y, flightAngle, shellRadius, heightFactor) {
+      const len = shellRadius * 2.55;
+      const halfW = shellRadius * 0.52;
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(flightAngle);
+
+      // Bright glowing tracer / rocket-assist exhaust cone behind the shell
+      const flameLen = len * (0.52 + 0.18 * Math.sin(performance.now() * 0.04));
+      const flameGrad = ctx.createLinearGradient(-len * 0.45, 0, -len * 0.45 - flameLen, 0);
+      flameGrad.addColorStop(0, 'rgba(255, 250, 210, 0.95)');
+      flameGrad.addColorStop(0.38, 'rgba(255, 148, 36, 0.85)');
+      flameGrad.addColorStop(1, 'rgba(235, 58, 22, 0)');
+      ctx.fillStyle = flameGrad;
+      ctx.beginPath();
+      ctx.moveTo(-len * 0.42, -halfW * 0.55);
+      ctx.lineTo(-len * 0.45 - flameLen, 0);
+      ctx.lineTo(-len * 0.42, halfW * 0.55);
+      ctx.closePath();
+      ctx.fill();
+
+      // Swept rear stabilizing tail fins
+      ctx.fillStyle = '#36414C';
+      ctx.strokeStyle = '#14191F';
+      ctx.lineWidth = Math.max(1, shellRadius * 0.07);
+      ctx.beginPath();
+      ctx.moveTo(-len * 0.18, -halfW * 0.82);
+      ctx.lineTo(-len * 0.46, -halfW * 1.65);
+      ctx.lineTo(-len * 0.5, -halfW * 1.45);
+      ctx.lineTo(-len * 0.44, -halfW * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(-len * 0.18, halfW * 0.82);
+      ctx.lineTo(-len * 0.46, halfW * 1.65);
+      ctx.lineTo(-len * 0.5, halfW * 1.45);
+      ctx.lineTo(-len * 0.44, halfW * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Aerodynamic ogive warhead & steel casing body
+      const bodyGrad = ctx.createLinearGradient(0, -halfW, 0, halfW);
+      bodyGrad.addColorStop(0, '#788898');
+      bodyGrad.addColorStop(0.28, '#C8D4E0');
+      bodyGrad.addColorStop(0.62, '#4A5663');
+      bodyGrad.addColorStop(1, '#1E252D');
+
+      ctx.beginPath();
+      ctx.moveTo(-len * 0.45, -halfW * 0.85);
+      ctx.lineTo(len * 0.12, -halfW);
+      ctx.quadraticCurveTo(len * 0.42, -halfW * 0.85, len * 0.62, 0); // Pointed ogive nose
+      ctx.quadraticCurveTo(len * 0.42, halfW * 0.85, len * 0.12, halfW);
+      ctx.lineTo(-len * 0.45, halfW * 0.85);
+      ctx.closePath();
+      ctx.fillStyle = bodyGrad;
+      ctx.fill();
+      ctx.strokeStyle = '#11161C';
+      ctx.lineWidth = Math.max(1.1, shellRadius * 0.08);
+      ctx.stroke();
+
+      // Gleaming brass/titanium nose fuse tip
+      ctx.beginPath();
+      ctx.moveTo(len * 0.36, -halfW * 0.58);
+      ctx.quadraticCurveTo(len * 0.5, -halfW * 0.34, len * 0.62, 0);
+      ctx.quadraticCurveTo(len * 0.5, halfW * 0.34, len * 0.36, halfW * 0.58);
+      ctx.closePath();
+      ctx.fillStyle = '#E8B84B';
+      ctx.fill();
+
+      // High-explosive crimson warhead band + copper rifling driving band
+      ctx.fillStyle = '#D93829';
+      ctx.fillRect(len * 0.12, -halfW * 0.94, len * 0.09, halfW * 1.88);
+      ctx.fillStyle = '#D9823B';
+      ctx.fillRect(-len * 0.28, -halfW * 0.88, len * 0.07, halfW * 1.76);
+
+      // Specular metallic highlight streak along upper casing
+      ctx.beginPath();
+      ctx.moveTo(-len * 0.36, -halfW * 0.38);
+      ctx.lineTo(len * 0.3, -halfW * 0.34);
+      ctx.strokeStyle = `rgba(255, 255, 255, ${lerp(0.32, 0.52, heightFactor)})`;
+      ctx.lineWidth = Math.max(1.2, shellRadius * 0.1);
+      ctx.lineCap = 'round';
       ctx.stroke();
 
       ctx.restore();
@@ -571,7 +666,7 @@
       const alreadyDeployed = Boolean(prevParked && prevParked.playerId === shooterId);
       const baseSize = clamp(seaWidth * 0.42, 118, 320);
       const fxScale = clamp(cellSize / 42, 0.78, 2.1);
-      const muzzleDist = (cannonStyle === 'modern' ? 84 : 78) * (baseSize / 150);
+      const muzzleDist = (cannonStyle === 'modern' ? 90 : 78) * (baseSize / 150);
       const defaultAngle =
         typeof neutralAngle === 'number'
           ? neutralAngle
@@ -604,50 +699,53 @@
       let lastTrailTime = 0;
 
       function spawnMuzzleFX() {
-        const s = baseSize / 150;
-        const perpX = -Math.sin(targetAngle);
-        const perpY = Math.cos(targetAngle);
-        const muzzlePoints =
-          cannonStyle === 'modern'
-            ? [
-                { x: muzzleX + perpX * 11 * s, y: muzzleY + perpY * 11 * s },
-                { x: muzzleX - perpX * 11 * s, y: muzzleY - perpY * 11 * s }
-              ]
-            : [{ x: muzzleX, y: muzzleY }];
+        // Primary forward muzzle flash
+        particles.push({
+          type: 'flash',
+          x: muzzleX,
+          y: muzzleY,
+          angle: targetAngle,
+          age: 0,
+          life: 130,
+          size: baseSize * 0.38
+        });
 
-        for (let m = 0; m < muzzlePoints.length; m++) {
-          const mp = muzzlePoints[m];
-          particles.push({
-            type: 'flash',
-            x: mp.x,
-            y: mp.y,
-            angle: targetAngle,
-            age: 0,
-            life: 130,
-            size: baseSize * (cannonStyle === 'modern' ? 0.3 : 0.38)
-          });
-
-          const puffsPerBarrel = cannonStyle === 'modern' ? 11 : 18;
-          for (let i = 0; i < puffsPerBarrel; i++) {
-            const spread = (Math.random() - 0.5) * 0.95;
-            const speed = (70 + Math.random() * 190) * fxScale;
-            const a = targetAngle + spread;
+        // Side-venting muzzle-brake flash jets on the modern single-barrel naval gun
+        if (cannonStyle === 'modern') {
+          const brakeX = muzzleX - Math.cos(targetAngle) * 4 * (baseSize / 150);
+          const brakeY = muzzleY - Math.sin(targetAngle) * 4 * (baseSize / 150);
+          [-1.15, 1.15].forEach((offsetAngle) => {
             particles.push({
-              type: 'smoke',
-              x: mp.x + Math.cos(a) * (4 + Math.random() * 8) * fxScale,
-              y: mp.y + Math.sin(a) * (4 + Math.random() * 8) * fxScale,
-              vx: Math.cos(a) * speed,
-              vy: Math.sin(a) * speed - 18 * fxScale,
-              drag: 0.92,
-              gravity: -14 * fxScale,
-              r: (8 + Math.random() * 12) * fxScale,
-              grow: (22 + Math.random() * 16) * fxScale,
+              type: 'flash',
+              x: brakeX,
+              y: brakeY,
+              angle: targetAngle + offsetAngle,
               age: 0,
-              life: 460 + Math.random() * 340,
-              color: i % 3 === 0 ? '245, 240, 225' : '198, 206, 214',
-              alpha: 0.72
+              life: 110,
+              size: baseSize * 0.24
             });
-          }
+          });
+        }
+
+        for (let i = 0; i < 18; i++) {
+          const spread = (Math.random() - 0.5) * (cannonStyle === 'modern' ? 1.25 : 0.95);
+          const speed = (70 + Math.random() * 190) * fxScale;
+          const a = targetAngle + spread;
+          particles.push({
+            type: 'smoke',
+            x: muzzleX + Math.cos(a) * (4 + Math.random() * 8) * fxScale,
+            y: muzzleY + Math.sin(a) * (4 + Math.random() * 8) * fxScale,
+            vx: Math.cos(a) * speed,
+            vy: Math.sin(a) * speed - 18 * fxScale,
+            drag: 0.92,
+            gravity: -14 * fxScale,
+            r: (8 + Math.random() * 12) * fxScale,
+            grow: (22 + Math.random() * 16) * fxScale,
+            age: 0,
+            life: 460 + Math.random() * 340,
+            color: i % 3 === 0 ? '245, 240, 225' : '198, 206, 214',
+            alpha: 0.72
+          });
         }
       }
 
@@ -902,32 +1000,47 @@
             const ballY = lerp(muzzleY, targetY, u);
 
             // Cast shadow drifts slightly down-right on the sea proportional to altitude,
-            // then converges directly under the ball right at impact.
+            // then converges directly under the projectile right at impact.
             const shadowX = ballX + heightFactor * (26 * fxScale);
             const shadowY = ballY + heightFactor * (34 * fxScale);
 
             ctx.save();
-            ctx.beginPath();
-            ctx.ellipse(
-              shadowX,
-              shadowY,
-              lerp(7 * fxScale, 14 * fxScale, heightFactor),
-              lerp(5 * fxScale, 10 * fxScale, heightFactor),
-              0,
-              0,
-              Math.PI * 2
-            );
+            ctx.translate(shadowX, shadowY);
+            if (cannonStyle === 'modern') {
+              ctx.rotate(targetAngle);
+              ctx.beginPath();
+              ctx.ellipse(
+                0,
+                0,
+                lerp(12 * fxScale, 24 * fxScale, heightFactor),
+                lerp(4.5 * fxScale, 8.5 * fxScale, heightFactor),
+                0,
+                0,
+                Math.PI * 2
+              );
+            } else {
+              ctx.beginPath();
+              ctx.ellipse(
+                0,
+                0,
+                lerp(7 * fxScale, 14 * fxScale, heightFactor),
+                lerp(5 * fxScale, 10 * fxScale, heightFactor),
+                0,
+                0,
+                Math.PI * 2
+              );
+            }
             ctx.fillStyle = `rgba(3, 12, 24, ${lerp(0.5, 0.22, heightFactor)})`;
             ctx.fill();
             ctx.restore();
 
-            // Subtle smoke trail puffs along the top-down flight path
+            // Subtle smoke / contrail puffs along the top-down flight path
             if (elapsed - lastTrailTime >= 24) {
               lastTrailTime = elapsed;
               particles.push({
                 type: 'smoke',
-                x: ballX,
-                y: ballY,
+                x: ballX - (cannonStyle === 'modern' ? Math.cos(targetAngle) * 14 * fxScale : 0),
+                y: ballY - (cannonStyle === 'modern' ? Math.sin(targetAngle) * 14 * fxScale : 0),
                 vx: (Math.random() - 0.5) * 12 * fxScale,
                 vy: (Math.random() - 0.5) * 12 * fxScale,
                 drag: 0.93,
@@ -936,8 +1049,8 @@
                 grow: 8 * fxScale,
                 age: 0,
                 life: 230,
-                color: '220, 228, 236',
-                alpha: 0.36
+                color: cannonStyle === 'modern' ? '245, 232, 210' : '220, 228, 236',
+                alpha: 0.38
               });
             }
 
@@ -945,26 +1058,31 @@
             const minBallR = clamp(cellSize * 0.2, 6.5, 17);
             const maxBallR = clamp(cellSize * 0.62, 20, 54);
             const ballRadius = lerp(minBallR, maxBallR, Math.pow(heightFactor, 0.9));
-            const ballGrad = ctx.createRadialGradient(
-              ballX - ballRadius * 0.32,
-              ballY - ballRadius * 0.32,
-              ballRadius * 0.1,
-              ballX,
-              ballY,
-              ballRadius
-            );
-            ballGrad.addColorStop(0, '#A5B1BD');
-            ballGrad.addColorStop(0.3, '#3E464F');
-            ballGrad.addColorStop(0.82, '#14191E');
-            ballGrad.addColorStop(1, '#07090B');
 
-            ctx.beginPath();
-            ctx.arc(ballX, ballY, ballRadius, 0, Math.PI * 2);
-            ctx.fillStyle = ballGrad;
-            ctx.fill();
-            ctx.strokeStyle = `rgba(255, 255, 255, ${lerp(0.18, 0.34, heightFactor)})`;
-            ctx.lineWidth = lerp(1, 2, heightFactor);
-            ctx.stroke();
+            if (cannonStyle === 'modern') {
+              drawModernProjectile(ballX, ballY, targetAngle, ballRadius, heightFactor);
+            } else {
+              const ballGrad = ctx.createRadialGradient(
+                ballX - ballRadius * 0.32,
+                ballY - ballRadius * 0.32,
+                ballRadius * 0.1,
+                ballX,
+                ballY,
+                ballRadius
+              );
+              ballGrad.addColorStop(0, '#A5B1BD');
+              ballGrad.addColorStop(0.3, '#3E464F');
+              ballGrad.addColorStop(0.82, '#14191E');
+              ballGrad.addColorStop(1, '#07090B');
+
+              ctx.beginPath();
+              ctx.arc(ballX, ballY, ballRadius, 0, Math.PI * 2);
+              ctx.fillStyle = ballGrad;
+              ctx.fill();
+              ctx.strokeStyle = `rgba(255, 255, 255, ${lerp(0.18, 0.34, heightFactor)})`;
+              ctx.lineWidth = lerp(1, 2, heightFactor);
+              ctx.stroke();
+            }
           }
 
           // 7. Update & draw particles (flash, fireball, smoke, sparks, water droplets)

@@ -2716,6 +2716,22 @@ body[data-theme="white"] .history-pill--hit {
     min-width: 280px;
     max-width: 90vw;
     padding: 12px 14px;
+    animation: popup-pop-mobile 0.24s cubic-bezier(0.22, 1.35, 0.36, 1) both;
+  }
+
+  .sunk-popup.sunk-popup--flipped {
+    transform: translate(-50%, -50%) rotate(180deg);
+    animation: popup-pop-mobile-flipped 0.24s cubic-bezier(0.22, 1.35, 0.36, 1) both;
+  }
+
+  @keyframes popup-pop-mobile {
+    0% { opacity: 0; transform: translate(-50%, -54%) scale(0.92); }
+    100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  }
+
+  @keyframes popup-pop-mobile-flipped {
+    0% { opacity: 0; transform: translate(-50%, -46%) rotate(180deg) scale(0.92); }
+    100% { opacity: 1; transform: translate(-50%, -50%) rotate(180deg) scale(1); }
   }
 
   .curtain-card {

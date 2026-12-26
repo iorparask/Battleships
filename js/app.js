@@ -4,7 +4,7 @@
   const { Rules, Placement, State, AI, ShipsSVG, Audio, CannonFX } = global.Battleship;
   const { PHASES } = State;
 
-  const APP_VERSION = '20261226.4';
+  const APP_VERSION = '20261226.5';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
 
   const mobilePortraitMQ =
@@ -248,9 +248,10 @@
       sunkPopupTimer = null;
     }
     els.sunkPopup.classList.add('hidden');
+    els.sunkPopup.classList.remove('sunk-popup--flipped');
   }
 
-  function showSunkPopup(attackerName, defenderName, sunkShip, remainingShips) {
+  function showSunkPopup(attackerId, attackerName, defenderName, sunkShip, remainingShips) {
     hideSunkPopup();
     els.sunkPopupTitle.textContent = `${defenderName}'s ${sunkShip.name} Sunk!`;
     const remainText =
@@ -264,11 +265,14 @@
       'H',
       { sunk: true, mini: true }
     )}</div>`;
+    const flipForP2 = isMobilePortrait() && !game.isCpuMode() && attackerId === 2;
+    els.sunkPopup.classList.toggle('sunk-popup--flipped', flipForP2);
     els.sunkPopup.classList.remove('hidden');
     sunkPopupTimer = setTimeout(() => {
       els.sunkPopup.classList.add('hidden');
+      els.sunkPopup.classList.remove('sunk-popup--flipped');
       sunkPopupTimer = null;
-    }, 3600);
+    }, 2600);
   }
 
   function createFlameOverlayMarkup(length, orientation) {
@@ -1127,6 +1131,7 @@
             animateShipId: resolved.fullSunkShip.shipId
           });
           showSunkPopup(
+            resolved.attackerId,
             game.state.players[resolved.attackerId].name,
             game.state.players[defenderId].name,
             resolved.fullSunkShip,
@@ -1458,6 +1463,24 @@
   }
 
   /* ---------- Global UI Controls ---------- */
+
+  // Auto-select existing commander name on focus so players can type a replacement directly
+  [els.inputP1Name, els.inputP2Name].forEach((input) => {
+    if (!input) return;
+    input.addEventListener('focus', () => {
+      input.select();
+      setTimeout(() => {
+        if (document.activeElement === input) {
+          input.select();
+        }
+      }, 0);
+    });
+    input.addEventListener('mouseup', (ev) => {
+      if (input.selectionStart === 0 && input.selectionEnd === input.value.length) {
+        ev.preventDefault();
+      }
+    });
+  });
 
   els.btnModePvp.addEventListener('click', () => {
     selectedMode = 'pvp';
