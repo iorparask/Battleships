@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Battleships — Traditional 10×10 Naval Combat</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Top Command Header -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-emblem" aria-hidden="true">⚓</span>
+      <div class="brand-text">
+        <span class="brand-title">BATTLESHIPS</span>
+        <span class="brand-sub">Classic 10×10</span>
+      </div>
+    </div>
+
+    <div id="turn-banner" class="turn-banner" aria-live="polite">
+      <span id="turn-badge" class="turn-badge">READY</span>
+      <span id="turn-instruction" class="turn-instruction">Configure match to begin</span>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="theme-picker-wrap">
+        <button id="btn-theme" class="btn btn-ghost" type="button" aria-haspopup="true" aria-expanded="false" title="Choose color palette">
+          🎨 <span id="theme-label">Deep Navy</span>
+        </button>
+        <div id="theme-popover" class="theme-popover hidden" role="menu" aria-label="Style and color palettes">
+          <div class="theme-popover-title">Cannon Graphic</div>
+          <div class="cannon-style-row" role="radiogroup" aria-label="Cannon style">
+            <button type="button" class="cannon-opt-btn cannon-opt-btn--active" data-cannon="classic" role="radio" aria-checked="true">
+              💣 Classic
+            </button>
+            <button type="button" class="cannon-opt-btn" data-cannon="modern" role="radio" aria-checked="false">
+              🚢 Modern
+            </button>
+          </div>
+          <div class="theme-popover-divider"></div>
+          <div class="theme-popover-title">Color Palette</div>
+          <div id="theme-popover-list"></div>
+        </div>
+      </div>
+      <button id="btn-sound" class="btn btn-ghost" type="button" title="Toggle sound effects">
+        <span id="sound-icon">🔊</span> <span id="sound-label">SFX On</span>
+      </button>
+      <button id="btn-rules" class="btn btn-ghost" type="button">? Rules</button>
+      <button id="btn-new-game" class="btn btn-ghost" type="button">New Match</button>
+    </div>
+  </header>
+
+  <!-- Main Dual-Sea Stage -->
+  <main class="stage" id="main-stage">
+    <!-- Left Lane: Player 1's Sea (or P2's Deploy Dock during P2 deployment) -->
+    <section class="lane" id="lane-1">
+      <article class="sea-panel" id="sea-panel-1" data-player="1">
+        <div class="sea-panel-header">
+          <div class="sea-title-group">
+            <h2 class="sea-title" id="sea-title-1">Player 1's Sea</h2>
+            <span class="sea-role-badge" id="sea-badge-1">Left Sea</span>
+          </div>
+          <div class="sea-counter" id="sea-counter-1">5 / 5 Afloat</div>
+        </div>
+
+        <div class="board-frame">
+          <div class="col-headers" id="col-headers-1" aria-hidden="true"></div>
+          <div class="board-body">
+            <div class="row-headers" id="row-headers-1" aria-hidden="true"></div>
+            <div class="sea-grid-wrap" id="grid-wrap-1" data-player="1">
+              <div class="cells-layer" id="cells-1" data-player="1" role="grid" aria-label="Player 1's Sea 10 by 10 grid"></div>
+              <div class="ships-layer" id="ships-1" aria-hidden="true"></div>
+              <div class="ghost-layer" id="ghost-1" aria-hidden="true"></div>
+              <div class="pegs-layer" id="pegs-1" aria-hidden="true"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="fleet-strip" id="fleet-strip-1" aria-label="Player 1 fleet status"></div>
+      </article>
+      <div class="dock-slot" id="dock-slot-left"></div>
+    </section>
+
+    <!-- Right Lane: Player 2's Sea (or P1's Deploy Dock during P1 deployment) -->
+    <section class="lane" id="lane-2">
+      <article class="sea-panel" id="sea-panel-2" data-player="2">
+        <div class="sea-panel-header">
+          <div class="sea-title-group">
+            <h2 class="sea-title" id="sea-title-2">Player 2's Sea</h2>
+            <span class="sea-role-badge" id="sea-badge-2">Right Sea</span>
+          </div>
+          <div class="sea-counter" id="sea-counter-2">5 / 5 Afloat</div>
+        </div>
+
+        <div class="board-frame">
+          <div class="col-headers" id="col-headers-2" aria-hidden="true"></div>
+          <div class="board-body">
+            <div class="row-headers" id="row-headers-2" aria-hidden="true"></div>
+            <div class="sea-grid-wrap" id="grid-wrap-2" data-player="2">
+              <div class="cells-layer" id="cells-2" data-player="2" role="grid" aria-label="Player 2's Sea 10 by 10 grid"></div>
+              <div class="ships-layer" id="ships-2" aria-hidden="true"></div>
+              <div class="ghost-layer" id="ghost-2" aria-hidden="true"></div>
+              <div class="pegs-layer" id="pegs-2" aria-hidden="true"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="fleet-strip" id="fleet-strip-2" aria-label="Player 2 fleet status"></div>
+      </article>
+      <div class="dock-slot" id="dock-slot-right"></div>
+    </section>
+
+    <!-- Shared Deployment Dock (mounted into the opposite lane during P1/P2 placement) -->
+    <aside class="deploy-dock hidden" id="deploy-dock" aria-label="Fleet Deployment Controls">
+      <div class="dock-header">
+        <div>
+          <p class="dock-eyebrow">SECRET DEPLOYMENT</p>
+          <h2 class="dock-title" id="dock-player-title">Player 1 — Deploy Fleet</h2>
+        </div>
+        <span class="dock-count" id="dock-placed-count">0 / 5 Placed</span>
+      </div>
+
+      <p class="dock-hint">
+        Click or drag a ship onto your sea. Press <kbd>H</kbd> (horizontal), <kbd>V</kbd> (vertical), <kbd>R</kbd>, or <strong>right-click</strong> to rotate. Click any placed ship to move it, or let the CPU randomize.
+      </p>
+
+      <div class="dock-controls-row">
+        <button id="btn-rotate" class="btn btn-secondary" type="button">
+          ↻ Rotate: <strong id="rotate-label">Horizontal</strong> <kbd>R</kbd>
+        </button>
+        <button id="btn-randomize" class="btn btn-accent" type="button">
+          🎲 Randomize (CPU)
+        </button>
+        <button id="btn-clear" class="btn btn-ghost" type="button">Clear</button>
+      </div>
+
+      <div class="ship-dock-list" id="ship-dock-list"></div>
+
+      <div class="dock-footer">
+        <div class="dock-rule-note" id="dock-rule-note">Official Hasbro rules: ships may touch.</div>
+        <button id="btn-confirm-fleet" class="btn btn-primary btn-lg" type="button" disabled>
+          Confirm Fleet &amp; Hide Ships →
+        </button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Bottom Shot Callout & History Ticker -->
+  <footer class="battle-ticker" id="battle-ticker">
+    <div class="ticker-latest" id="ticker-latest">
+      <span class="ticker-tag">LOG</span>
+      <span id="ticker-message">Welcome aboard! Place both fleets secretly to start the battle.</span>
+    </div>
+    <div class="ticker-history" id="ticker-history" aria-label="Recent shots"></div>
+    <button id="btn-show-victory" class="btn btn-accent btn-sm hidden" type="button">Show Match Results</button>
+  </footer>
+
+  <!-- Small Sunk Ship Popup -->
+  <div id="sunk-popup" class="sunk-popup hidden" role="status" aria-live="assertive">
+    <div class="sunk-popup-flame" aria-hidden="true">🔥</div>
+    <div class="sunk-popup-body">
+      <div class="sunk-popup-eyebrow">DIRECT HIT — SHIP DESTROYED</div>
+      <div id="sunk-popup-title" class="sunk-popup-title">Submarine Sunk!</div>
+      <div id="sunk-popup-sub" class="sunk-popup-sub">Player 2 has 4 ships remaining</div>
+      <div id="sunk-popup-ship" class="sunk-popup-ship" aria-hidden="true"></div>
+    </div>
+    <button id="btn-close-sunk-popup" class="sunk-popup-close" type="button" aria-label="Dismiss popup">✕</button>
+  </div>
+
+  <!-- Title / Match Setup Modal -->
+  <div id="title-overlay" class="overlay">
+    <div class="modal-card modal-title">
+      <span id="app-version" class="setup-version" title="Version (YYYYMMDD.changeset)">20261226.2</span>
+      <div class="title-crest">⚓</div>
+      <h1 class="modal-heading">BATTLESHIPS</h1>
+      <p class="modal-subtitle">Traditional 10×10 Two-Player Same-Laptop Edition</p>
+
+      <form id="setup-form" class="setup-form">
+        <div class="mode-selector" role="radiogroup" aria-label="Game mode">
+          <button type="button" id="btn-mode-pvp" class="mode-btn mode-btn--active" data-mode="pvp" role="radio" aria-checked="true">
+            👥 2 Players (Same Laptop)
+          </button>
+          <button type="button" id="btn-mode-cpu" class="mode-btn" data-mode="cpu" role="radio" aria-checked="false">
+            🤖 1 Player vs CPU
+          </button>
+        </div>
+
+        <div id="cpu-difficulty-section" class="difficulty-picker hidden">
+          <span class="setup-theme-label">CPU AI Difficulty</span>
+          <div class="difficulty-grid" role="radiogroup" aria-label="CPU difficulty">
+            <button type="button" class="diff-btn" data-diff="easy" role="radio" aria-checked="false">
+              <strong>Easy</strong>
+              <small>Random hunt &amp; basic target</small>
+            </button>
+            <button type="button" class="diff-btn diff-btn--active" data-diff="medium" role="radio" aria-checked="true">
+              <strong>Medium</strong>
+              <small>Parity hunt &amp; axis-lock</small>
+            </button>
+            <button type="button" class="diff-btn" data-diff="hard" role="radio" aria-checked="false">
+              <strong>Hard</strong>
+              <small>Probability heatmap AI</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="name-inputs" id="name-inputs-row">
+          <label class="field">
+            <span id="label-p1-name">Left Sea Commander</span>
+            <input id="input-p1-name" type="text" maxlength="18" value="Player 1" required />
+          </label>
+          <label class="field" id="field-p2-name">
+            <span>Right Sea Commander</span>
+            <input id="input-p2-name" type="text" maxlength="18" value="Player 2" required />
+          </label>
+        </div>
+
+        <div class="setup-options">
+          <label class="toggle-row">
+            <input id="opt-bonus-turn" type="checkbox" />
+            <span>
+              <strong>Play again on Hit</strong>
+              <small>House rule: scoring a hit grants another shot (unchecked = Official Hasbro 1 shot/turn)</small>
+            </span>
+          </label>
+
+          <label class="toggle-row">
+            <input id="opt-no-touching" type="checkbox" />
+            <span>
+              <strong>No touching ships</strong>
+              <small>House rule: require a 1-square water gap around ships (unchecked = Official Hasbro)</small>
+            </span>
+          </label>
+
+          <label class="toggle-row">
+            <input id="opt-random-first" type="checkbox" />
+            <span>
+              <strong>Coin toss for first turn</strong>
+              <small>Randomly choose whether Player 1 or Player 2 fires first</small>
+            </span>
+          </label>
+        </div>
+
+        <div class="setup-theme-picker">
+          <span class="setup-theme-label">Cannon Graphic</span>
+          <div class="cannon-style-row" role="radiogroup" aria-label="Cannon graphic selection">
+            <button type="button" class="cannon-opt-btn cannon-opt-btn--active" data-cannon="classic" role="radio" aria-checked="true">
+              💣 Classic Naval Cannon
+            </button>
+            <button type="button" class="cannon-opt-btn" data-cannon="modern" role="radio" aria-checked="false">
+              🚢 Modern Battleship Turret
+            </button>
+          </div>
+        </div>
+
+        <div class="setup-theme-picker">
+          <span class="setup-theme-label">Color Palette</span>
+          <div id="setup-theme-grid" class="setup-theme-grid" role="radiogroup" aria-label="Color palette selection"></div>
+        </div>
+
+        <div class="setup-fleet-preview">
+          <span>Official 5-Ship Fleet (17 squares):</span>
+          <span>Carrier (5) • Battleship (4) • Cruiser (3) • Submarine (3) • Destroyer (2)</span>
+        </div>
+
+        <button id="btn-start-match" type="submit" class="btn btn-primary btn-lg btn-block">
+          Start Secret Deployment →
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Opaque Same-Laptop Privacy Curtain -->
+  <div id="privacy-curtain" class="privacy-curtain hidden" role="dialog" aria-modal="true">
+    <div class="curtain-card">
+      <div class="curtain-icon">🛡️</div>
+      <p class="curtain-eyebrow" id="curtain-eyebrow">CLASSIFIED DEPLOYMENT</p>
+      <h2 class="curtain-heading" id="curtain-heading">Player 1's Turn to Place Ships</h2>
+      <p class="curtain-warning" id="curtain-warning">
+        Make sure Player 2 cannot see the laptop screen before continuing.
+      </p>
+      <button id="btn-curtain-ready" class="btn btn-primary btn-lg" type="button">
+        Reveal My Sea
+      </button>
+    </div>
+  </div>
+
+  <!-- Official Rules Modal -->
+  <div id="rules-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="rules-heading">
+    <div class="modal-card modal-rules">
+      <div class="modal-top">
+        <h2 id="rules-heading">Official Hasbro Battleship Rules</h2>
+        <button id="btn-close-rules" class="btn btn-ghost btn-sm" type="button" aria-label="Close rules">✕</button>
+      </div>
+      <div id="rules-active-summary" class="rules-active-summary"></div>
+      <div class="setup-options" style="margin-bottom: 12px;">
+        <label class="toggle-row">
+          <input id="rules-opt-bonus-turn" type="checkbox" />
+          <span>
+            <strong>Play again on Hit</strong>
+            <small>Toggle live: when enabled, hitting a ship lets the active commander shoot again</small>
+          </span>
+        </label>
+      </div>
+      <ul class="rules-list">
+        <li><strong>Board:</strong> Two 10×10 seas (rows <code>A–J</code>, columns <code>1–10</code>). Player 1 commands the Left Sea; Player 2 commands the Right Sea.</li>
+        <li><strong>Fleet (17 squares):</strong> Carrier (5), Battleship (4), Cruiser (3), Submarine (3), Destroyer (2).</li>
+        <li><strong>Placement:</strong> Ships are deployed secretly horizontally (<code>H</code>) or vertically (<code>V</code>), never diagonally, fully inside the grid, with no overlapping. Positions lock when battle begins.</li>
+        <li><strong>Adjacency:</strong> Official Hasbro rules allow ships to touch orthogonally or diagonally unless the optional <em>No touching</em> house rule is enabled.</li>
+        <li><strong>Turns:</strong> Official Hasbro rules alternate strictly <strong>1 shot per turn</strong>. When the optional <em>Play again on Hit</em> rule is enabled in match setup, scoring a hit grants a bonus shot until you miss.</li>
+        <li><strong>Markers:</strong> <span class="dot-red"></span> <strong>Red peg</strong> = Hit, <span class="dot-white"></span> <strong>White peg</strong> = Miss. When all squares of a ship are hit, the ship is announced as <strong>sunk</strong> and surfaces in flames.</li>
+        <li><strong>Shared-Laptop Fog of War:</strong> During battle, un-hit ships remain submerged on both seas so both players can watch every cannon shot together without looking away.</li>
+        <li><strong>Victory:</strong> First commander to sink all 5 enemy ships wins.</li>
+      </ul>
+      <div class="modal-actions">
+        <button id="btn-close-rules-bottom" class="btn btn-primary" type="button">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div id="victory-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="victory-heading">
+    <div class="modal-card modal-victory">
+      <div class="victory-trophy">🏆</div>
+      <p class="curtain-eyebrow">FLEET DESTROYED — VICTORY</p>
+      <h2 id="victory-heading" class="modal-heading">Player 1 Wins!</h2>
+      <p id="victory-sub" class="modal-subtitle">All 5 enemy warships have been sunk. Both fleets are now revealed.</p>
+
+      <div class="stats-grid" id="victory-stats"></div>
+
+      <div class="modal-actions">
+        <button id="btn-inspect-boards" class="btn btn-secondary" type="button">Inspect Final Boards</button>
+        <button id="btn-play-again" class="btn btn-primary" type="button">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Viewport HiDPI Canvas Overlay for Big Cannon & Ballistic FX -->
+  <canvas id="fx-canvas" class="fx-canvas" aria-hidden="true"></canvas>
+
+  <!-- Ordered zero-dependency scripts (works directly via file:// and HTTP) -->
+  <script defer src="js/rules.js"></script>
+  <script defer src="js/placement.js"></script>
+  <script defer src="js/state.js"></script>
+  <script defer src="js/ai.js"></script>
+  <script defer src="js/ships-svg.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/cannon.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
