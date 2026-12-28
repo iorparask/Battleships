@@ -2,9 +2,11 @@
   'use strict';
 
   /**
-   * Subtle ambient living-ocean renderer for New Battleships (20x20 Salvo).
-   * Draws gentle drifting wavelets and occasional decorative dolphins / whales
-   * strictly beneath ships, pegs, and plot pins — completely independent of shipGrid.
+   * Living photorealistic ocean FX renderer for New Battleships (20x20 Salvo).
+   * Renders strictly beneath ships, pegs, and plot pins (completely independent of shipGrid):
+   *  1. 4-5 distinct localized curling ocean waves (1-2 grid squares wide) at random positions
+   *  2. 2-3 bobbing maritime navigation buoys with blinking beacons & concentric water ripples
+   *  3. Occasional richly shaded breaching dolphins & surfacing whales with water mist spouts
    */
   function createSeaAmbientController(canvases) {
     const list = (canvases || []).filter(Boolean);
@@ -16,18 +18,52 @@
     let running = false;
     let lastFrameTime = 0;
 
-    function makeWave(w, h, randomPhase) {
+    function createLocalizedWave(w, h, staggeredAge) {
+      const cell = w / 20;
+      const span = cell * (1.15 + Math.random() * 0.8); // 1.15 to 1.95 grid squares wide
+      const margin = cell * 1.4;
+      const maxLife = 3400 + Math.random() * 2400;
       return {
-        x: Math.random() * w,
-        y: Math.random() * h,
-        len: 12 + Math.random() * 20,
-        amp: 1.4 + Math.random() * 1.8,
-        speed: 4 + Math.random() * 6,
-        phase: randomPhase ? Math.random() * Math.PI * 2 : 0,
-        life: 0,
-        maxLife: 4500 + Math.random() * 5500,
-        maxAlpha: 0.12 + Math.random() * 0.15
+        x: margin + Math.random() * Math.max(10, w - margin * 2),
+        y: margin + Math.random() * Math.max(10, h - margin * 2),
+        span,
+        height: cell * (0.26 + Math.random() * 0.14),
+        driftX: (3.5 + Math.random() * 4.5) * (Math.random() < 0.7 ? 1 : -1),
+        driftY: (Math.random() - 0.5) * 1.4,
+        phase: Math.random() * Math.PI * 2,
+        age: staggeredAge ? Math.random() * maxLife : 0,
+        maxLife
       };
+    }
+
+    function createBuoys(w, h) {
+      const cell = w / 20;
+      const count = w < 360 ? 2 : 3;
+      const out = [];
+      const styles = ['red', 'yellow', 'green'];
+      const minSep = w * 0.28;
+
+      for (let i = 0; i < count; i++) {
+        let bx = w * 0.5;
+        let by = h * 0.5;
+        for (let tries = 0; tries < 25; tries++) {
+          const cx = cell * 2 + Math.random() * Math.max(10, w - cell * 4);
+          const cy = cell * 2 + Math.random() * Math.max(10, h - cell * 4);
+          const ok = out.every((b) => Math.hypot(b.x - cx, b.y - cy) >= minSep);
+          bx = cx;
+          by = cy;
+          if (ok) break;
+        }
+        out.push({
+          x: bx,
+          y: by,
+          kind: styles[i % styles.length],
+          phase: Math.random() * Math.PI * 2,
+          blinkPeriod: 2400 + i * 750,
+          blinkOffset: Math.random() * 2400
+        });
+      }
+      return out;
     }
 
     const seas = list.map((canvas, idx) => ({
@@ -37,9 +73,9 @@
       h: 0,
       dpr: 1,
       waves: [],
+      buoys: [],
       creature: null,
-      // Stagger initial wildlife sighting cleanly across the two seas (8-19s)
-      nextCreatureAt: 7000 + idx * 9000 + Math.random() * 11000
+      nextCreatureAt: 5500 + idx * 8000 + Math.random() * 9000
     }));
 
     function resizeSea(sea) {
@@ -59,14 +95,13 @@
       sea.canvas.height = Math.floor(h * dpr);
       sea.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // Seed subtle wavelets proportional to board dimensions
-      const count = w < 380 ? 22 : 34;
+      // Maintain 4-5 crisp localized ocean waves at a time across the board
+      const waveCount = 5;
       sea.waves = [];
-      for (let i = 0; i < count; i++) {
-        const wv = makeWave(w, h, true);
-        wv.life = Math.random() * wv.maxLife;
-        sea.waves.push(wv);
+      for (let i = 0; i < waveCount; i++) {
+        sea.waves.push(createLocalizedWave(w, h, true));
       }
+      sea.buoys = createBuoys(w, h);
     }
 
     function resize() {
@@ -77,12 +112,12 @@
 
     function spawnCreature(sea) {
       if (sea.w < 120 || sea.h < 120) return;
-      const kind = Math.random() < 0.58 ? 'dolphin' : 'whale';
-      const pad = Math.max(36, sea.w * 0.14);
+      const kind = Math.random() < 0.56 ? 'dolphin' : 'whale';
+      const pad = Math.max(42, sea.w * 0.14);
       const x = pad + Math.random() * Math.max(10, sea.w - pad * 2);
       const y = pad + Math.random() * Math.max(10, sea.h - pad * 2);
       const dir = Math.random() < 0.5 ? 1 : -1;
-      const scale = Math.max(0.65, Math.min(1.25, sea.w / 460));
+      const scale = Math.max(0.75, Math.min(1.45, sea.w / 430));
 
       sea.creature = {
         kind,
@@ -91,153 +126,394 @@
         dir,
         scale,
         age: 0,
-        duration: kind === 'dolphin' ? 2300 : 4700
+        duration: kind === 'dolphin' ? 2600 : 5200
       };
     }
 
+    /**
+     * Draws a realistic 1-2 square rolling ocean wave with deep shadowed trough,
+     * translucent turquoise crest swell, and bright sunlit whitecap foam.
+     */
+    function drawLocalizedWave(ctx, wv, elapsedMs) {
+      const p = wv.age / wv.maxLife;
+      const env = Math.sin(p * Math.PI); // Smooth emerge & dissolve
+      if (env <= 0.02) return;
+
+      const half = wv.span * 0.5;
+      const h = wv.height * (0.75 + 0.35 * Math.sin(elapsedMs * 0.004 + wv.phase));
+
+      ctx.save();
+      ctx.translate(wv.x, wv.y);
+
+      // 1. Deep shadowed trough beneath wave face
+      ctx.beginPath();
+      ctx.moveTo(-half, h * 0.45);
+      ctx.quadraticCurveTo(-half * 0.35, -h * 0.55, 0, -h * 0.2);
+      ctx.quadraticCurveTo(half * 0.42, -h * 0.75, half, h * 0.35);
+      ctx.quadraticCurveTo(0, h * 1.15, -half, h * 0.45);
+      ctx.closePath();
+      ctx.fillStyle = `rgba(5, 28, 54, ${(env * 0.32).toFixed(3)})`;
+      ctx.fill();
+
+      // 2. Sunlit turquoise-cyan translucent swell crest
+      ctx.beginPath();
+      ctx.moveTo(-half * 0.92, h * 0.15);
+      ctx.quadraticCurveTo(-half * 0.3, -h * 0.95, half * 0.15, -h * 0.38);
+      ctx.quadraticCurveTo(half * 0.55, -h * 0.88, half * 0.92, h * 0.1);
+      ctx.strokeStyle = `rgba(148, 224, 255, ${(env * 0.52).toFixed(3)})`;
+      ctx.lineWidth = Math.max(2, h * 0.5);
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      // 3. Crisp bright curling whitecap foam ridge + trailing froth specks
+      ctx.beginPath();
+      ctx.moveTo(-half * 0.72, -h * 0.1);
+      ctx.quadraticCurveTo(-half * 0.18, -h * 0.92, half * 0.22, -h * 0.45);
+      ctx.quadraticCurveTo(half * 0.56, -h * 0.76, half * 0.78, -h * 0.16);
+      ctx.strokeStyle = `rgba(244, 252, 255, ${(env * 0.76).toFixed(3)})`;
+      ctx.lineWidth = Math.max(1.4, h * 0.28);
+      ctx.stroke();
+
+      // Delicate foam flecks breaking off the crest
+      ctx.fillStyle = `rgba(255, 255, 255, ${(env * 0.65).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(-half * 0.22, -h * 0.62, Math.max(1, h * 0.16), 0, Math.PI * 2);
+      ctx.arc(half * 0.45, -h * 0.52, Math.max(0.9, h * 0.14), 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    /**
+     * Draws a realistic bobbing steel maritime navigation buoy with water ripples,
+     * metallic shading, cage mast, and softly blinking navigation lantern.
+     */
+    function drawBuoy(ctx, b, cellSize, elapsedMs) {
+      const s = Math.max(0.55, Math.min(1.15, cellSize / 24));
+      const bobY = Math.sin(elapsedMs * 0.0028 + b.phase) * 1.8 * s;
+      const tilt = Math.sin(elapsedMs * 0.0021 + b.phase * 1.4) * 0.14;
+      const rippleP = ((elapsedMs * 0.00045 + b.phase) % 1 + 1) % 1;
+
+      const palette =
+        b.kind === 'red'
+          ? { hi: '#F87171', mid: '#DC2626', lo: '#7F1D1D', light: '#FEF08A' }
+          : b.kind === 'yellow'
+            ? { hi: '#FDE047', mid: '#EAB308', lo: '#854D0E', light: '#FFFFFF' }
+            : { hi: '#4ADE80', mid: '#16A34A', lo: '#14532D', light: '#BBF7D0' };
+
+      ctx.save();
+      ctx.translate(b.x, b.y);
+
+      // Gentle expanding surface water ripple around buoy float
+      ctx.beginPath();
+      ctx.ellipse(0, 4 * s, (6 + rippleP * 13) * s, (2.5 + rippleP * 5.5) * s, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(232, 248, 255, ${(1 - rippleP) * 0.42})`;
+      ctx.lineWidth = 1.2 * s;
+      ctx.stroke();
+
+      // Drop shadow on water
+      ctx.beginPath();
+      ctx.ellipse(1.5 * s, 4.5 * s, 6.5 * s, 2.8 * s, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(4, 20, 40, 0.42)';
+      ctx.fill();
+
+      // Bobbing & tilting buoy body
+      ctx.translate(0, bobY);
+      ctx.rotate(tilt);
+
+      // Floating steel hull drum
+      const hullGrad = ctx.createLinearGradient(-6 * s, 0, 6 * s, 0);
+      hullGrad.addColorStop(0, palette.lo);
+      hullGrad.addColorStop(0.35, palette.hi);
+      hullGrad.addColorStop(0.75, palette.mid);
+      hullGrad.addColorStop(1, palette.lo);
+
+      ctx.beginPath();
+      ctx.moveTo(-6.2 * s, 3.2 * s);
+      ctx.quadraticCurveTo(0, 5.4 * s, 6.2 * s, 3.2 * s);
+      ctx.lineTo(5 * s, -2.2 * s);
+      ctx.quadraticCurveTo(0, -3.5 * s, -5 * s, -2.2 * s);
+      ctx.closePath();
+      ctx.fillStyle = hullGrad;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.lineWidth = 0.9 * s;
+      ctx.stroke();
+
+      // White reflective maritime safety band
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.88)';
+      ctx.fillRect(-5.2 * s, -0.4 * s, 10.4 * s, 1.8 * s);
+
+      // Steel lattice beacon tower
+      ctx.strokeStyle = palette.mid;
+      ctx.lineWidth = 1.2 * s;
+      ctx.beginPath();
+      ctx.moveTo(-3 * s, -2.4 * s);
+      ctx.lineTo(-1.1 * s, -10.5 * s);
+      ctx.moveTo(3 * s, -2.4 * s);
+      ctx.lineTo(1.1 * s, -10.5 * s);
+      ctx.moveTo(-2.1 * s, -6.2 * s);
+      ctx.lineTo(2.1 * s, -6.2 * s);
+      ctx.stroke();
+
+      // Top lantern cap + periodic soft beacon blink
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-2 * s, -11.5 * s, 4 * s, 1.6 * s);
+
+      const blinkPhase = ((elapsedMs + b.blinkOffset) % b.blinkPeriod) / b.blinkPeriod;
+      const isLit = blinkPhase < 0.22;
+      if (isLit) {
+        const glow = ctx.createRadialGradient(0, -12.2 * s, 0.5 * s, 0, -12.2 * s, 7 * s);
+        glow.addColorStop(0, palette.light);
+        glow.addColorStop(0.45, 'rgba(254, 240, 138, 0.55)');
+        glow.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, -12.2 * s, 7 * s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(0, -12.2 * s, 1.5 * s, 0, Math.PI * 2);
+      ctx.fillStyle = isLit ? '#FFFFFF' : 'rgba(226, 232, 240, 0.55)';
+      ctx.fill();
+
+      // Crisp white foam ring right at the waterline
+      ctx.beginPath();
+      ctx.ellipse(0, 3.6 * s, 6.8 * s, 2.2 * s, 0, 0, Math.PI);
+      ctx.strokeStyle = 'rgba(240, 250, 255, 0.65)';
+      ctx.lineWidth = 1.1 * s;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    /**
+     * Richly shaded photorealistic breaching dolphin with wet specular sheen,
+     * counter-shaded pale belly, water splash spray droplets & concentric rings.
+     */
     function drawDolphin(ctx, cr) {
-      const p = cr.age / cr.duration; // 0..1
+      const p = cr.age / cr.duration;
       const s = cr.scale;
 
       ctx.save();
       ctx.translate(cr.x, cr.y);
 
-      // Entry & exit water ripples
+      // Launch & re-entry foaming splash rings
       if (p < 0.55) {
         const rp = p / 0.55;
         ctx.beginPath();
-        ctx.ellipse(-18 * cr.dir * s, 4 * s, (6 + rp * 18) * s, (2.5 + rp * 7) * s, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(220, 245, 255, ${(1 - rp) * 0.34})`;
-        ctx.lineWidth = 1.4 * s;
+        ctx.ellipse(-20 * cr.dir * s, 5 * s, (5 + rp * 20) * s, (2 + rp * 8) * s, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(235, 250, 255, ${(1 - rp) * 0.55})`;
+        ctx.lineWidth = 1.6 * s;
         ctx.stroke();
       }
       if (p > 0.48) {
         const rp = (p - 0.48) / 0.52;
         ctx.beginPath();
-        ctx.ellipse(20 * cr.dir * s, 4 * s, (5 + rp * 20) * s, (2 + rp * 8) * s, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(225, 247, 255, ${(1 - rp) * 0.38})`;
-        ctx.lineWidth = 1.5 * s;
+        ctx.ellipse(22 * cr.dir * s, 5 * s, (4 + rp * 24) * s, (2 + rp * 9) * s, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(240, 252, 255, ${(1 - rp) * 0.62})`;
+        ctx.lineWidth = 1.8 * s;
         ctx.stroke();
+
+        // Re-entry water spray droplets
+        if (rp < 0.55) {
+          const sp = rp / 0.55;
+          ctx.fillStyle = `rgba(248, 253, 255, ${(1 - sp) * 0.72})`;
+          for (let d = -2; d <= 2; d++) {
+            const sx = (22 * cr.dir + d * 4.5 * sp) * s;
+            const sy = (4 - Math.sin(sp * Math.PI) * (9 - Math.abs(d) * 2)) * s;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 1.3 * s, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
       }
 
-      // Graceful parabolic breach arc across p in [0.08 .. 0.82]
-      if (p >= 0.08 && p <= 0.82) {
-        const u = (p - 0.08) / 0.74;
-        const dx = (-20 + u * 40) * cr.dir * s;
-        const dy = -Math.sin(u * Math.PI) * 18 * s;
-        const pitch = Math.cos(u * Math.PI) * -0.68 * cr.dir;
-        const alpha = Math.sin(u * Math.PI) * 0.55;
+      // Parabolic breach body
+      if (p >= 0.08 && p <= 0.84) {
+        const u = (p - 0.08) / 0.76;
+        const dx = (-22 + u * 44) * cr.dir * s;
+        const dy = -Math.sin(u * Math.PI) * 21 * s;
+        const pitch = Math.cos(u * Math.PI) * -0.72 * cr.dir;
+        const alpha = Math.min(1, Math.sin(u * Math.PI) * 1.45) * 0.82;
 
-        // Soft shadow on water below dolphin
+        // Soft underwater shadow
         ctx.beginPath();
-        ctx.ellipse(dx, 5 * s, 9 * s, 3 * s, 0, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(6, 28, 52, ${alpha * 0.38})`;
+        ctx.ellipse(dx, 6 * s, 11 * s, 3.6 * s, 0, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(4, 24, 48, ${alpha * 0.4})`;
         ctx.fill();
 
         ctx.save();
         ctx.translate(dx, dy);
         ctx.rotate(pitch);
         ctx.scale(cr.dir * s, s);
+        ctx.globalAlpha = alpha;
 
-        // Sleek dolphin silhouette (rostrum, arched back, curved dorsal fin, forked fluke)
+        // Realistic counter-shaded marine-slate back to silver-white belly gradient
+        const bodyGrad = ctx.createLinearGradient(0, -10, 0, 5);
+        bodyGrad.addColorStop(0, '#1E3A54');
+        bodyGrad.addColorStop(0.36, '#4E7A9C');
+        bodyGrad.addColorStop(0.66, '#93B8D2');
+        bodyGrad.addColorStop(1, '#E2F1FA');
+
         ctx.beginPath();
-        ctx.moveTo(14, 0); // Snout
-        ctx.quadraticCurveTo(9, -4.5, 2, -5.5); // Forehead
-        ctx.quadraticCurveTo(-1, -10, -4.5, -9.5); // Dorsal fin tip
-        ctx.quadraticCurveTo(-3, -5, -7, -3.2); // Back toward tail
-        ctx.lineTo(-14, -4.5); // Upper fluke
-        ctx.lineTo(-11.5, 0);
-        ctx.lineTo(-14, 4.5); // Lower fluke
-        ctx.quadraticCurveTo(-6, 3.2, 2, 3.2); // Belly
-        ctx.quadraticCurveTo(9, 2.8, 14, 0);
+        ctx.moveTo(16, 0.5); // Sleek bottlenose rostrum
+        ctx.quadraticCurveTo(11, -3.5, 4, -5.8); // Melon forehead
+        ctx.quadraticCurveTo(0, -11.5, -4.5, -10.5); // Swept falcate dorsal fin
+        ctx.quadraticCurveTo(-2.8, -5.4, -8, -3.4); // Tapered peduncle
+        ctx.lineTo(-16, -5.4); // Upper tail fluke
+        ctx.lineTo(-13, 0);
+        ctx.lineTo(-16, 5.2); // Lower tail fluke
+        ctx.quadraticCurveTo(-7, 3.5, 2, 3.6); // Silver belly
+        ctx.quadraticCurveTo(10, 3.2, 16, 0.5);
         ctx.closePath();
-        ctx.fillStyle = `rgba(170, 214, 240, ${alpha})`;
+        ctx.fillStyle = bodyGrad;
         ctx.fill();
-        ctx.strokeStyle = `rgba(24, 66, 104, ${alpha * 0.7})`;
-        ctx.lineWidth = 1;
+
+        // Pectoral flipper
+        ctx.beginPath();
+        ctx.moveTo(4, 2.2);
+        ctx.quadraticCurveTo(0, 7.5, -3.5, 6.2);
+        ctx.quadraticCurveTo(-1, 3.5, 1, 2.4);
+        ctx.closePath();
+        ctx.fillStyle = '#335978';
+        ctx.fill();
+
+        // Wet sunlit specular highlight along dorsal ridge
+        ctx.beginPath();
+        ctx.moveTo(10, -2.5);
+        ctx.quadraticCurveTo(3, -5.2, -5, -3.5);
+        ctx.strokeStyle = 'rgba(240, 250, 255, 0.65)';
+        ctx.lineWidth = 1.3;
+        ctx.lineCap = 'round';
         ctx.stroke();
+
         ctx.restore();
       }
 
       ctx.restore();
     }
 
+    /**
+     * Richly shaded photorealistic surfacing whale: submerged silhouette gliding
+     * below the swells, gleaming wet back with mist spout, and sculpted diving fluke.
+     */
     function drawWhale(ctx, cr) {
-      const p = cr.age / cr.duration; // 0..1
+      const p = cr.age / cr.duration;
       const s = cr.scale;
 
       ctx.save();
       ctx.translate(cr.x, cr.y);
 
-      // Slow drifting underwater shadow beneath the surface throughout [0..1]
-      const shadowAlpha = Math.sin(p * Math.PI) * 0.24;
-      const driftX = (-14 + p * 28) * cr.dir * s;
+      const driftX = (-16 + p * 32) * cr.dir * s;
+      const shadowAlpha = Math.sin(p * Math.PI) * 0.34;
+
       ctx.save();
       ctx.translate(driftX, 0);
       ctx.scale(cr.dir * s, s);
+
+      // Deep submerged whale shadow beneath the ocean texture
+      const subGrad = ctx.createRadialGradient(0, 2, 4, 0, 2, 28);
+      subGrad.addColorStop(0, `rgba(4, 22, 46, ${shadowAlpha})`);
+      subGrad.addColorStop(1, 'rgba(4, 22, 46, 0)');
+      ctx.fillStyle = subGrad;
       ctx.beginPath();
-      ctx.ellipse(0, 2, 24, 8.5, 0, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(7, 30, 56, ${shadowAlpha})`;
+      ctx.ellipse(0, 2, 28, 10, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Surfacing whale back + delicate misty twin water spout during [0.15 .. 0.62]
-      if (p >= 0.15 && p <= 0.62) {
-        const u = (p - 0.15) / 0.47;
-        const backAlpha = Math.sin(u * Math.PI) * 0.46;
+      // Gleaming wet whale back surfacing + foaming waterline + realistic misty blow spout
+      if (p >= 0.14 && p <= 0.64) {
+        const u = (p - 0.14) / 0.5;
+        const alpha = Math.min(1, Math.sin(u * Math.PI) * 1.4) * 0.72;
 
-        // Smooth rounded whale back emerging through foam
+        const backGrad = ctx.createLinearGradient(0, -9, 0, 5);
+        backGrad.addColorStop(0, '#4E708B');
+        backGrad.addColorStop(0.35, '#223D57');
+        backGrad.addColorStop(1, '#0F2338');
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
         ctx.beginPath();
-        ctx.moveTo(-14, 2);
-        ctx.quadraticCurveTo(2, -7.5, 16, 1);
-        ctx.quadraticCurveTo(2, 4.5, -14, 2);
+        ctx.moveTo(-17, 3);
+        ctx.quadraticCurveTo(2, -9.5, 19, 1.5);
+        ctx.quadraticCurveTo(2, 5.2, -17, 3);
         ctx.closePath();
-        ctx.fillStyle = `rgba(28, 72, 112, ${backAlpha})`;
+        ctx.fillStyle = backGrad;
         ctx.fill();
-        ctx.strokeStyle = `rgba(215, 242, 255, ${backAlpha * 0.75})`;
-        ctx.lineWidth = 1.2;
+
+        // Wet sunlit sheen along whale spine & seafoam collar
+        ctx.beginPath();
+        ctx.moveTo(-9, -1.8);
+        ctx.quadraticCurveTo(3, -6.8, 13, -1.5);
+        ctx.strokeStyle = 'rgba(218, 240, 255, 0.55)';
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = 'round';
         ctx.stroke();
 
-        // Twin fine sea-mist spout plumes from blowhole
-        if (u > 0.18 && u < 0.78) {
-          const sp = (u - 0.18) / 0.6;
-          const spAlpha = Math.sin(sp * Math.PI) * 0.42;
-          const h = (5 + sp * 14) * 1;
-          ctx.strokeStyle = `rgba(232, 248, 255, ${spAlpha})`;
-          ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(1, 3.2, 18, 3.5, 0, 0, Math.PI);
+        ctx.strokeStyle = 'rgba(240, 252, 255, 0.7)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+
+        // V-shaped realistic ocean mist blow-spout
+        if (u > 0.16 && u < 0.8) {
+          const sp = (u - 0.16) / 0.64;
+          const spAlpha = Math.sin(sp * Math.PI) * 0.62;
+          const h = 6 + sp * 17;
+          ctx.strokeStyle = `rgba(242, 251, 255, ${spAlpha})`;
+          ctx.lineWidth = 1.8;
           ctx.lineCap = 'round';
           ctx.beginPath();
-          ctx.moveTo(9, -3);
-          ctx.quadraticCurveTo(10, -3 - h, 5, -3 - h * 0.9);
-          ctx.moveTo(9, -3);
-          ctx.quadraticCurveTo(11, -3 - h, 15, -3 - h * 0.85);
+          ctx.moveTo(11, -3.2);
+          ctx.quadraticCurveTo(11.5, -3 - h, 5.5, -3 - h * 0.92);
+          ctx.moveTo(11, -3.2);
+          ctx.quadraticCurveTo(12.5, -3 - h, 17.5, -3 - h * 0.88);
           ctx.stroke();
+
+          // Soft vapor cloud at apex
+          ctx.fillStyle = `rgba(245, 253, 255, ${spAlpha * 0.48})`;
+          ctx.beginPath();
+          ctx.arc(6.5, -3 - h * 0.92, 3.5 * sp + 1.5, 0, Math.PI * 2);
+          ctx.arc(16.5, -3 - h * 0.88, 3.5 * sp + 1.5, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
 
-      // Majestic whale tail fluke lifting and diving during [0.56 .. 0.96]
-      if (p >= 0.56 && p <= 0.96) {
-        const u = (p - 0.56) / 0.4;
-        const tailAlpha = Math.sin(u * Math.PI) * 0.48;
-        const lift = Math.sin(u * Math.PI) * 14;
+      // Sculpted diving whale tail fluke with wet sheen & concentric dive ring
+      if (p >= 0.56 && p <= 0.97) {
+        const u = (p - 0.56) / 0.41;
+        const alpha = Math.min(1, Math.sin(u * Math.PI) * 1.4) * 0.76;
+        const lift = Math.sin(u * Math.PI) * 16;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const flukeGrad = ctx.createLinearGradient(-28, 2 - lift * 1.2, -3, 3);
+        flukeGrad.addColorStop(0, '#5A7D99');
+        flukeGrad.addColorStop(0.5, '#1D3750');
+        flukeGrad.addColorStop(1, '#0E1F33');
 
         ctx.beginPath();
-        ctx.moveTo(-12, 2);
-        ctx.lineTo(-14, 2 - lift * 0.75);
-        ctx.quadraticCurveTo(-23, 2 - lift * 1.15, -26, 2 - lift * 0.78);
-        ctx.quadraticCurveTo(-18, 2 - lift * 0.55, -14, 2 - lift * 0.45);
-        ctx.quadraticCurveTo(-10, 2 - lift * 0.55, -3, 2 - lift * 0.82);
-        ctx.quadraticCurveTo(-6, 2 - lift * 1.15, -14, 2 - lift * 0.75);
+        ctx.moveTo(-12, 2.5);
+        ctx.lineTo(-14.5, 2 - lift * 0.78);
+        ctx.quadraticCurveTo(-24, 2 - lift * 1.2, -28, 2 - lift * 0.82);
+        ctx.quadraticCurveTo(-20, 2 - lift * 0.52, -14.5, 2 - lift * 0.42);
+        ctx.quadraticCurveTo(-9, 2 - lift * 0.52, -2, 2 - lift * 0.84);
+        ctx.quadraticCurveTo(-5.5, 2 - lift * 1.2, -14.5, 2 - lift * 0.78);
         ctx.closePath();
-        ctx.fillStyle = `rgba(22, 62, 100, ${tailAlpha})`;
+        ctx.fillStyle = flukeGrad;
         ctx.fill();
+        ctx.restore();
 
-        // Dive ripple ring
+        // Dive ripple
         ctx.beginPath();
-        ctx.ellipse(-14, 3, 6 + u * 18, 2.5 + u * 7, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(220, 245, 255, ${(1 - u) * 0.34})`;
-        ctx.lineWidth = 1.3;
+        ctx.ellipse(-14.5, 3.5, 6 + u * 21, 2.5 + u * 8, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(235, 250, 255, ${(1 - u) * 0.52})`;
+        ctx.lineWidth = 1.5;
         ctx.stroke();
       }
+
       ctx.restore();
       ctx.restore();
     }
@@ -248,35 +524,28 @@
         if (sea.w <= 4) return;
       }
       const ctx = sea.ctx;
+      const cellSize = sea.w / 20;
       ctx.clearRect(0, 0, sea.w, sea.h);
 
-      // 1. Discreet animated wave crests & sunlit sea shimmer
-      ctx.lineCap = 'round';
+      // 1. 4-5 distinct 1-2 square rolling ocean waves at random board positions
       for (let i = 0; i < sea.waves.length; i++) {
         const wv = sea.waves[i];
-        wv.life += dtMs;
-        wv.x += (wv.speed * dtMs) / 1000;
-        if (wv.life >= wv.maxLife || wv.x - wv.len > sea.w) {
-          sea.waves[i] = makeWave(sea.w, sea.h, false);
+        wv.age += dtMs;
+        wv.x += (wv.driftX * dtMs) / 1000;
+        wv.y += (wv.driftY * dtMs) / 1000;
+        if (wv.age >= wv.maxLife) {
+          sea.waves[i] = createLocalizedWave(sea.w, sea.h, false);
           continue;
         }
-        const p = wv.life / wv.maxLife;
-        const fade = Math.sin(p * Math.PI);
-        const alpha = wv.maxAlpha * fade;
-        if (alpha <= 0.01) continue;
-
-        const bob = Math.sin(elapsedMs * 0.0018 + wv.phase) * wv.amp;
-        const half = wv.len * 0.5;
-        ctx.beginPath();
-        ctx.moveTo(wv.x - half, wv.y + bob);
-        ctx.quadraticCurveTo(wv.x - half * 0.35, wv.y - wv.amp + bob, wv.x, wv.y + bob * 0.6);
-        ctx.quadraticCurveTo(wv.x + half * 0.35, wv.y + wv.amp + bob, wv.x + half, wv.y + bob);
-        ctx.strokeStyle = `rgba(224, 245, 255, ${alpha.toFixed(3)})`;
-        ctx.lineWidth = 1.25;
-        ctx.stroke();
+        drawLocalizedWave(ctx, wv, elapsedMs);
       }
 
-      // 2. Occasional random dolphin or whale (independent of ship locations)
+      // 2. Floating maritime navigation buoys (bobbing gently with blinking beacons)
+      for (let i = 0; i < sea.buoys.length; i++) {
+        drawBuoy(ctx, sea.buoys[i], cellSize, elapsedMs);
+      }
+
+      // 3. Occasional random dolphin or whale (completely independent of ship locations)
       if (!sea.creature && elapsedMs >= sea.nextCreatureAt) {
         spawnCreature(sea);
       }
@@ -284,7 +553,7 @@
         sea.creature.age += dtMs;
         if (sea.creature.age >= sea.creature.duration) {
           sea.creature = null;
-          sea.nextCreatureAt = elapsedMs + 13000 + Math.random() * 14000;
+          sea.nextCreatureAt = elapsedMs + 11000 + Math.random() * 13000;
         } else if (sea.creature.kind === 'dolphin') {
           drawDolphin(ctx, sea.creature);
         } else {
@@ -297,14 +566,12 @@
 
     function tick(now) {
       if (!running) return;
-      // Throttle gracefully to ~24 FPS to stay ultra-light on mobile batteries
       const dtMs = now - lastFrameTime;
-      if (dtMs >= 40) {
+      if (dtMs >= 38) {
         lastFrameTime = now;
         const clampedDt = Math.min(120, dtMs);
         const elapsedMs = now - originTime;
         for (let i = 0; i < seas.length; i++) {
-          // Skip hidden seas (e.g., non-active sea on portrait mobile)
           if (seas[i].canvas.offsetParent !== null) {
             updateAndDrawSea(seas[i], clampedDt, elapsedMs);
           }

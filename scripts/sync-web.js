@@ -7,7 +7,7 @@ const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(ROOT, 'www');
 
 const FILES = ['index.html', 'salvo.html', 'manifest.json', 'sw.js'];
-const DIRS = ['css', 'js', 'icons'];
+const DIRS = ['css', 'js', 'icons', 'assets'];
 
 function copyRecursive(src, dest) {
   const stat = fs.statSync(src);

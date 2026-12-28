@@ -5,7 +5,7 @@
     global.Battleship;
   const { PHASES } = SalvoState;
 
-  const APP_VERSION = '20261228.7';
+  const APP_VERSION = '20261228.8';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -47,6 +47,7 @@
   let touchDrag = null;
   let dockTouchDrag = null;
   let salvoAim = null; // { playerId, startRow, startCol, curRow, curCol, movingPin, pinNum, moved }
+  let lastHoverAimKey = null;
   let suppressRotateClickUntil = 0;
   let suppressAimClickUntil = 0;
 
@@ -487,10 +488,10 @@
 
       const svgMarkup = SalvoShipsSVG.getShipSVG(ship.shipId, ship.rotation, {
         sunk: ship.sunk,
-        style: activeFleetStyle
+        style: activeFleetStyle,
+        playerId
       });
-      const flamesMarkup = ship.sunk ? createFlamesGridMarkup(ship.shipId, ship.rotation) : '';
-      div.innerHTML = svgMarkup + flamesMarkup;
+      div.innerHTML = svgMarkup;
 
       if (isDeployingThis) {
         // Position centered rotate button at centroid of occupied offsets so it always sits on the hull
@@ -526,9 +527,27 @@
     });
   }
 
+  const HIT_FLAME_SVG =
+    '<svg class="hit-flame-svg" viewBox="0 0 64 64" aria-hidden="true">' +
+    '<path d="M32 4 C40 17 54 24 53 41 C52 53 43 60 32 60 C21 60 12 53 11 41 C10 27 21 21 24 12 C27 18 29 12 32 4 Z" fill="#FF4D12"/>' +
+    '<path d="M32 16 C38 25 46 31 45 43 C44 52 38 57 32 57 C26 57 20 52 19 43 C18 33 26 28 32 16 Z" fill="#FFA61A"/>' +
+    '<path d="M32 29 C36 35 40 40 39 48 C39 53 35 56 32 56 C29 56 25 53 25 48 C24 41 29 36 32 29 Z" fill="#FFF7B8"/>' +
+    '</svg>';
+
   function renderPegsForPlayer(playerId) {
-    const shots = game.state.players[playerId].shotsReceived;
+    const player = game.state.players[playerId];
+    const shots = player.shotsReceived;
     const cells = els.cellsLayers[playerId].children;
+
+    // Build sunk-cell lookup so flames roar extra tall & bright on sunk vessels
+    const sunkCellKeys = new Set();
+    for (let si = 0; si < player.ships.length; si++) {
+      const sh = player.ships[si];
+      if (!sh.sunk) continue;
+      for (let ci = 0; ci < sh.cells.length; ci++) {
+        sunkCellKeys.add(`${sh.cells[ci].row},${sh.cells[ci].col}`);
+      }
+    }
 
     for (let r = 0; r < SalvoRules.BOARD_SIZE; r++) {
       for (let c = 0; c < SalvoRules.BOARD_SIZE; c++) {
@@ -539,13 +558,25 @@
 
         if (val === null) {
           if (slot.firstChild) slot.innerHTML = '';
+          slot.classList.remove('peg-slot--sunk-fire');
           cellEl.classList.add('cell-open');
           cellEl.classList.remove('cell-targeted');
-        } else {
-          const wantClass = val === 'hit' ? 'peg peg--hit' : 'peg peg--miss';
-          if (!slot.firstChild || slot.firstChild.className !== wantClass) {
-            slot.innerHTML = `<span class="${wantClass}"></span>`;
+        } else if (val === 'hit') {
+          const isSunkCell = sunkCellKeys.has(`${r},${c}`);
+          const wantState = isSunkCell ? 'hit-sunk' : 'hit';
+          if (slot.dataset.pegState !== wantState) {
+            slot.dataset.pegState = wantState;
+            slot.innerHTML = `<span class="peg peg--hit"></span>${HIT_FLAME_SVG}`;
           }
+          slot.classList.toggle('peg-slot--sunk-fire', isSunkCell);
+          cellEl.classList.remove('cell-open');
+          cellEl.classList.add('cell-targeted');
+        } else {
+          if (slot.dataset.pegState !== 'miss') {
+            slot.dataset.pegState = 'miss';
+            slot.innerHTML = '<span class="peg peg--miss"></span>';
+          }
+          slot.classList.remove('peg-slot--sunk-fire');
           cellEl.classList.remove('cell-open');
           cellEl.classList.add('cell-targeted');
         }
@@ -614,6 +645,7 @@
       item.innerHTML = SalvoShipsSVG.getSidebarSVG(spec.id, {
         sunk: isSunk,
         style: activeFleetStyle,
+        playerId,
         horizontal: isHorizontal
       });
       strip.appendChild(item);
@@ -652,10 +684,9 @@
     layer.classList.remove('hidden');
     layer.classList.toggle('aim-layer--blocked', !open);
 
-    parts.rowHl.style.top = `${row * 5}%`;
-    parts.colHl.style.left = `${col * 5}%`;
-    parts.reticle.style.top = `${row * 5}%`;
-    parts.reticle.style.left = `${col * 5}%`;
+    parts.rowHl.style.transform = `translate3d(0, ${row * 100}%, 0)`;
+    parts.colHl.style.transform = `translate3d(${col * 100}%, 0, 0)`;
+    parts.reticle.style.transform = `translate3d(${col * 100}%, ${row * 100}%, 0)`;
 
     if (showTag) {
       const coord = SalvoRules.coordLabel(row, col);
@@ -672,6 +703,7 @@
   }
 
   function clearAimCrosshairs() {
+    lastHoverAimKey = null;
     [1, 2].forEach((pid) => {
       if (els.aimLayers[pid]) {
         els.aimLayers[pid].classList.add('hidden');
@@ -705,7 +737,8 @@
       shipDiv.style.width = `${bounds.cols * 5}%`;
       shipDiv.style.height = `${bounds.rows * 5}%`;
       shipDiv.innerHTML = SalvoShipsSVG.getShipSVG(preview.shipId, preview.rotation, {
-        style: activeFleetStyle
+        style: activeFleetStyle,
+        playerId
       });
       layer.appendChild(shipDiv);
     }
@@ -759,7 +792,7 @@
         </div>
         <div class="dock-ship-preview">
           <div class="dock-ship-svg-box" style="aspect-ratio: ${aspectRatio};">
-            ${SalvoShipsSVG.getSideProfileSVG(spec.id, { mini: true, style: activeFleetStyle })}
+            ${SalvoShipsSVG.getSideProfileSVG(spec.id, { mini: true, style: activeFleetStyle, playerId })}
           </div>
         </div>
         <span class="dock-ship-status">${placed ? '✓' : isSelected ? 'Active' : 'Place'}</span>
@@ -1093,7 +1126,8 @@
     els.sunkPopupShip.innerHTML = SalvoShipsSVG.getSideProfileSVG(ship.shipId, {
       sunk: true,
       mini: true,
-      style: activeFleetStyle
+      style: activeFleetStyle,
+      playerId: defenderId
     });
 
     const shouldFlip =
@@ -1367,7 +1401,7 @@
       card.style.flex = `${Math.max(2, horizBounds.cols)} 1 0`;
       card.innerHTML = `
         <div class="firing-ship-svg">
-          ${SalvoShipsSVG.getSideProfileSVG(q.shipId, { mini: true, style: activeFleetStyle })}
+          ${SalvoShipsSVG.getSideProfileSVG(q.shipId, { mini: true, style: activeFleetStyle, playerId: attackerId })}
         </div>
         <div class="firing-ship-footer">
           <span class="firing-ship-name">${getDisplayShipName(q.shipId)}</span>
@@ -1635,30 +1669,34 @@
       }
     });
 
-    // Desktop hover: ship ghost preview during deployment + live row/col crosshair during salvo plotting
-    cellsLayer.addEventListener('mouseover', (e) => {
+    // Zero-latency GPU crosshair & deploy ghost tracking directly via mousemove + O(1) coordinate math
+    gridWrap.addEventListener('mousemove', (e) => {
       if (isMobilePortrait()) return;
-      const cell = e.target.closest('.sea-cell');
-      if (!cell) return;
-      const row = Number(cell.dataset.row);
-      const col = Number(cell.dataset.col);
       const phase = game.state.phase;
+      const pt = getCellFromClientPoint(playerId, e.clientX, e.clientY);
+      if (!pt) return;
 
       if (
         activeDraft &&
         ((phase === PHASES.P1_DEPLOY && playerId === 1) || (phase === PHASES.P2_DEPLOY && playerId === 2))
       ) {
-        hoverCoord = { playerId, row, col };
-        renderGhost(playerId, activeDraft.preview(row, col));
+        if (!hoverCoord || hoverCoord.playerId !== playerId || hoverCoord.row !== pt.row || hoverCoord.col !== pt.col) {
+          hoverCoord = { playerId, row: pt.row, col: pt.col };
+          renderGhost(playerId, activeDraft.preview(pt.row, pt.col));
+        }
         return;
       }
 
       if (phase === PHASES.SALVO_PLOT && !game.isCpuTurn() && playerId === game.opponentOf(game.state.activePlayer)) {
-        renderAimCrosshair(playerId, row, col, false);
+        const key = `${playerId},${pt.row},${pt.col}`;
+        if (lastHoverAimKey !== key) {
+          lastHoverAimKey = key;
+          renderAimCrosshair(playerId, pt.row, pt.col, false);
+        }
       }
     });
 
-    cellsLayer.addEventListener('mouseleave', () => {
+    gridWrap.addEventListener('mouseleave', () => {
       hoverCoord = null;
       els.ghostLayers[playerId].innerHTML = '';
       clearAimCrosshairs();

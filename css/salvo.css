@@ -4,17 +4,17 @@
    ========================================================================== */
 
 body.edition-salvo {
-  /* Desktop 20x20 dual-sea cell sizing (fits both 20x20 seas + sidebars without scroll) */
+  /* Desktop 20x20 dual-sea cell sizing with wider right-side side-profile ship icons */
   --cell-size: clamp(
-    18px,
+    17px,
     min(
-      calc((93vw - 138px) / 42.6),
+      calc((94vw - 148px) / 45.2),
       calc((89vh - 136px) / 20.8)
     ),
-    42px
+    40px
   );
   --header-size: clamp(16px, calc(var(--cell-size) * 0.72), 26px);
-  --fleet-rail-w: clamp(22px, calc(var(--cell-size) * 1.15), 40px);
+  --fleet-rail-w: clamp(54px, calc(var(--cell-size) * 2.35), 86px);
   --dock-ship-h: clamp(22px, calc(var(--cell-size) * 1.05), 34px);
 }
 
@@ -202,12 +202,25 @@ body.edition-salvo .sea-grid-wrap {
   width: calc(var(--cell-size) * 20);
   height: calc(var(--cell-size) * 20);
   background:
-    radial-gradient(circle at 26% 20%, rgba(255, 255, 255, 0.16), transparent 52%),
-    radial-gradient(circle at 78% 76%, rgba(12, 54, 96, 0.24), transparent 56%),
+    radial-gradient(circle at 26% 20%, rgba(255, 255, 255, 0.14), transparent 52%),
     linear-gradient(160deg, var(--ocean-light) 0%, var(--ocean-mid) 54%, var(--ocean-dark) 100%);
 }
 
-/* Living Ocean Ambient Wave & Marine Wildlife Canvas (strictly below ships, pegs & pins) */
+/* Real aerial ocean surface photo texture (CC0) blended cleanly over each theme palette */
+body.edition-salvo .sea-grid-wrap::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: url('../assets/ocean-surface.jpg');
+  background-size: cover;
+  background-position: center;
+  opacity: 0.76;
+  filter: brightness(1.06) contrast(1.04);
+  pointer-events: none;
+}
+
+/* Living Ocean Ambient Wave, Buoy & Marine Wildlife Canvas (strictly below ships, pegs & pins) */
 .sea-ambient-canvas {
   position: absolute;
   inset: 0;
@@ -240,10 +253,16 @@ body.edition-salvo .plots-layer {
   z-index: 6;
 }
 
-/* Fainter ocean gridlines so the 20x20 grid reads like a real sea rather than a plastic board */
+/* Fainter ocean gridlines + zero cell transition lag so mouse crosshair stays razor-instant */
 body.edition-salvo .sea-cell {
   border-right: 1px solid rgba(226, 245, 255, 0.15);
   border-bottom: 1px solid rgba(226, 245, 255, 0.15);
+  transition: none;
+}
+
+body.edition-salvo.phase-battle .sea-panel--targetable .sea-cell.cell-open:hover {
+  background-color: transparent;
+  box-shadow: none;
 }
 
 body.edition-salvo .sea-cell:nth-child(10n) {
@@ -284,22 +303,67 @@ body.edition-salvo .pegs-layer {
   grid-template-rows: repeat(20, 1fr);
 }
 
-body.edition-salvo .peg {
-  width: 68%;
-  height: 68%;
+body.edition-salvo .peg-slot {
+  position: relative;
+  overflow: visible;
 }
 
-body.edition-salvo .peg--hit,
+body.edition-salvo .peg {
+  width: 64%;
+  height: 64%;
+}
+
+/* Fader translucent red hit circle so lively fire flames burn clearly on top of every hit */
+body.edition-salvo .peg--hit {
+  background: radial-gradient(
+    circle at 35% 32%,
+    rgba(255, 118, 92, 0.62) 0%,
+    rgba(217, 43, 43, 0.5) 58%,
+    rgba(122, 18, 18, 0.34) 100%
+  );
+  border: 1.5px solid rgba(254, 178, 168, 0.58);
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.45);
+}
+
 body.edition-salvo .peg--miss {
   border-width: clamp(1.2px, calc(var(--cell-size) * 0.065), 2.5px);
 }
 
-/* ---------- Live Crosshair Row & Column Aiming Layer ---------- */
+/* Visible flickering fire right above every hit marker (extra intense when the ship sinks!) */
+.hit-flame-svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 112%;
+  height: 112%;
+  transform: translate(-50%, -66%);
+  transform-origin: 50% 82%;
+  pointer-events: none;
+  z-index: 2;
+  filter: drop-shadow(0 0 6px rgba(255, 130, 20, 0.95));
+  animation: hit-flame-flicker 0.56s ease-in-out infinite alternate;
+}
+
+.peg-slot--sunk-fire .hit-flame-svg {
+  width: 132%;
+  height: 132%;
+  transform: translate(-50%, -70%);
+  filter: drop-shadow(0 0 9px rgba(255, 96, 16, 1));
+  animation-duration: 0.44s;
+}
+
+@keyframes hit-flame-flicker {
+  0% { transform: translate(-50%, -64%) scale(0.92, 0.94) rotate(-3deg); opacity: 0.93; }
+  50% { transform: translate(-50%, -72%) scale(1.06, 1.12) rotate(3deg); opacity: 1; }
+  100% { transform: translate(-50%, -66%) scale(0.96, 1.04) rotate(-2deg); opacity: 0.96; }
+}
+
+/* ---------- Live GPU-Composited Crosshair Row & Column Aiming Layer ---------- */
 
 .aim-layer {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 4;
   pointer-events: none;
   overflow: visible;
 }
@@ -307,33 +371,37 @@ body.edition-salvo .peg--miss {
 .aim-row-hl,
 .aim-col-hl {
   position: absolute;
+  top: 0;
+  left: 0;
   background: rgba(250, 204, 21, 0.22);
   pointer-events: none;
+  will-change: transform;
 }
 
 .aim-row-hl {
-  left: 0;
   width: 100%;
   height: 5%;
-  border-top: 1px solid rgba(253, 224, 71, 0.55);
-  border-bottom: 1px solid rgba(253, 224, 71, 0.55);
+  border-top: 1px solid rgba(253, 224, 71, 0.58);
+  border-bottom: 1px solid rgba(253, 224, 71, 0.58);
 }
 
 .aim-col-hl {
-  top: 0;
   height: 100%;
   width: 5%;
-  border-left: 1px solid rgba(253, 224, 71, 0.55);
-  border-right: 1px solid rgba(253, 224, 71, 0.55);
+  border-left: 1px solid rgba(253, 224, 71, 0.58);
+  border-right: 1px solid rgba(253, 224, 71, 0.58);
 }
 
 .aim-cell-reticle {
   position: absolute;
+  top: 0;
+  left: 0;
   width: 5%;
   height: 5%;
   background: rgba(250, 204, 21, 0.36);
   box-shadow: inset 0 0 0 2px #fef08a, 0 0 10px rgba(250, 204, 21, 0.9);
   border-radius: 2px;
+  will-change: transform;
 }
 
 .aim-coord-tag {
@@ -463,7 +531,7 @@ body.edition-salvo .fleet-sidebar {
 }
 
 body.edition-salvo .fleet-rail-item {
-  padding: 2px;
+  padding: 3px 4px;
 }
 
 /* ---------- 7-Ship Deployment Dock (Desktop) ---------- */
@@ -554,8 +622,10 @@ body.edition-salvo .dock-ship-svg-box {
   gap: 8px;
   padding: 4px 6px 2px;
   border-radius: 10px;
-  background: linear-gradient(180deg, rgba(38, 118, 178, 0.22) 0%, rgba(20, 76, 128, 0.48) 72%, rgba(12, 48, 86, 0.68) 100%);
-  border: 1px solid rgba(125, 195, 245, 0.28);
+  background:
+    linear-gradient(180deg, rgba(16, 56, 98, 0.35) 0%, rgba(10, 42, 78, 0.62) 100%),
+    url('../assets/ocean-surface.jpg') center/cover no-repeat;
+  border: 1px solid rgba(125, 195, 245, 0.34);
 }
 
 .firing-ship-card {

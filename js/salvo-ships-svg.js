@@ -8,191 +8,271 @@
   let svgCounter = 0;
 
   /**
-   * Subtle cell-center aim pip (much softer than Classic board-game peg holes so
-   * side-profile & 3/4 ships look like real ocean vessels while still showing cell footprints).
+   * Returns player-specific anti-fouling hull waterline colors:
+   *  - Player 1 (Blue sea): deep cobalt/royal naval blue
+   *  - Player 2 (Red sea / CPU): classic crimson naval red
+   */
+  function getHullStripeColors(playerId) {
+    if (playerId === 2) {
+      return { base: '#A62126', hi: '#DC353B', dark: '#6E1317', flag: '#C92A2A', flagDark: '#7F1D1D' };
+    }
+    return { base: '#1B4FA3', hi: '#2F72DB', dark: '#103169', flag: '#1D4ED8', flagDark: '#1E3A8A' };
+  }
+
+  /**
+   * Subtle cell-center aim pip for board placement clarity without breaking ocean realism.
    */
   function renderCellPips(offsets, isClassic) {
-    const stroke = isClassic ? 'rgba(246, 222, 165, 0.55)' : 'rgba(220, 232, 245, 0.45)';
-    const fill = isClassic ? 'rgba(42, 22, 8, 0.32)' : 'rgba(20, 28, 36, 0.32)';
+    const stroke = isClassic ? 'rgba(246, 222, 165, 0.42)' : 'rgba(220, 232, 245, 0.36)';
+    const fill = isClassic ? 'rgba(42, 22, 8, 0.24)' : 'rgba(20, 28, 36, 0.24)';
     let out = '';
     for (let i = 0; i < offsets.length; i++) {
       const cx = offsets[i].dc * 100 + 50;
       const cy = offsets[i].dr * 100 + 50;
-      out += `<circle cx="${cx}" cy="${cy}" r="5.5" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>`;
+      out += `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${fill}" stroke="${stroke}" stroke-width="1.3"/>`;
     }
     return out;
   }
 
   /**
-   * Draws a foaming sea waterline shadow & wake beneath a side-profile / 3/4 hull.
+   * Realistic ocean waterline: dark hull reflection shadow, white foaming bow wake,
+   * and shimmering sea ripples beneath the keel.
    */
   function renderWaterline(x1, x2, y) {
+    const mid = (x1 + x2) * 0.5;
+    const span = x2 - x1;
     return `
-      <path d="M ${x1},${y + 3} Q ${(x1 + x2) * 0.5},${y + 9} ${x2},${y + 2}"
-            stroke="rgba(12, 42, 72, 0.38)" stroke-width="6" fill="none" stroke-linecap="round"/>
-      <path d="M ${x1 + 8},${y} Q ${x1 + (x2 - x1) * 0.28},${y + 3.5} ${(x1 + x2) * 0.5},${y} T ${x2 - 4},${y}"
-            stroke="rgba(232, 248, 255, 0.72)" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <!-- Soft hull reflection shadow on ocean surface -->
+      <ellipse cx="${mid}" cy="${y + 4.5}" rx="${span * 0.48}" ry="5.2" fill="rgba(5, 22, 44, 0.42)"/>
+      <!-- Churning white bow & hull-side seafoam wake -->
+      <path d="M ${x1 + 4},${y + 1} Q ${x1 + span * 0.25},${y + 4.2} ${mid},${y + 0.8} T ${x2 - 3},${y}"
+            stroke="rgba(235, 249, 255, 0.82)" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      <path d="M ${x1 + 14},${y + 4.2} Q ${mid},${y + 6.4} ${x2 - 12},${y + 3.4}"
+            stroke="rgba(186, 230, 253, 0.45)" stroke-width="1.5" fill="none" stroke-linecap="round"/>
     `;
   }
 
   /**
-   * Side-profile billowing 19th-century tiered square-rigged mast at (mx, deckY) rising by height H.
+   * Realistic 19th-century square-rigged mast with shroud ratlines, sunlit folded
+   * multi-panel canvas sails, reef points, spar yards & team pennant.
    */
-  function renderClassicMast(mx, deckY, mastH, sailW, uid, idx, hasFlag) {
+  function renderClassicMast(mx, deckY, mastH, sailW, uid, idx, teamColors, hasFlag) {
     const sgid = `cmast-${uid}-${idx}`;
     const topY = deckY - mastH;
     const s1Top = deckY - mastH * 0.48;
-    const s1Bot = deckY - mastH * 0.1;
-    const s2Top = deckY - mastH * 0.84;
+    const s1Bot = deckY - mastH * 0.09;
+    const s2Top = deckY - mastH * 0.83;
     const s2Bot = deckY - mastH * 0.52;
     const w1 = sailW;
-    const w2 = sailW * 0.76;
+    const w2 = sailW * 0.74;
 
     return `
       <defs>
-        <linearGradient id="${sgid}" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stop-color="#D8C8A8"/>
-          <stop offset="52%" stop-color="#FBF5E6"/>
-          <stop offset="100%" stop-color="#E4D5B5"/>
+        <linearGradient id="${sgid}" x1="0%" y1="0%" x2="100%" y2="25%">
+          <stop offset="0%" stop-color="#CBB68E"/>
+          <stop offset="32%" stop-color="#FFFDF5"/>
+          <stop offset="70%" stop-color="#F1E5C8"/>
+          <stop offset="100%" stop-color="#BEA77D"/>
         </linearGradient>
       </defs>
-      <!-- Standing mast spar -->
-      <line x1="${mx}" y1="${deckY + 2}" x2="${mx}" y2="${topY}" stroke="#3E230F" stroke-width="3.6" stroke-linecap="round"/>
-      <!-- Lower main square sail billowing forward (+x) -->
-      <path d="M ${mx - w1 * 0.42},${s1Top} L ${mx + w1 * 0.46},${s1Top} Q ${mx + w1 * 0.68},${(s1Top + s1Bot) * 0.5} ${mx + w1 * 0.48},${s1Bot} L ${mx - w1 * 0.36},${s1Bot} Q ${mx - w1 * 0.15},${(s1Top + s1Bot) * 0.5} ${mx - w1 * 0.42},${s1Top} Z"
-            fill="url(#${sgid})" stroke="#8C7450" stroke-width="1.6" stroke-linejoin="round"/>
+      <!-- Shroud ratline rigging stays -->
+      <g stroke="rgba(42, 24, 10, 0.48)" stroke-width="1">
+        <line x1="${mx}" y1="${s2Top}" x2="${mx - w1 * 0.34}" y2="${deckY}"/>
+        <line x1="${mx}" y1="${s2Top}" x2="${mx + w1 * 0.28}" y2="${deckY}"/>
+        <line x1="${mx - w1 * 0.22}" y1="${s1Bot}" x2="${mx + w1 * 0.16}" y2="${s1Bot}"/>
+      </g>
+      <!-- Turned oak mast spar & crow's nest fighting top -->
+      <line x1="${mx}" y1="${deckY + 2}" x2="${mx}" y2="${topY}" stroke="#3A200D" stroke-width="3.8" stroke-linecap="round"/>
+      <rect x="${mx - 7}" y="${s1Top - 4}" width="14" height="4" rx="1" fill="#4E2B12" stroke="#221005" stroke-width="1"/>
+      <!-- Lower main billowing canvas sail with wind shadow -->
+      <path d="M ${mx - w1 * 0.44},${s1Top} L ${mx + w1 * 0.46},${s1Top} Q ${mx + w1 * 0.72},${(s1Top + s1Bot) * 0.5} ${mx + w1 * 0.48},${s1Bot} L ${mx - w1 * 0.36},${s1Bot} Q ${mx - w1 * 0.12},${(s1Top + s1Bot) * 0.5} ${mx - w1 * 0.44},${s1Top} Z"
+            fill="url(#${sgid})" stroke="#7E6744" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M ${mx - w1 * 0.26},${(s1Top + s1Bot) * 0.52} Q ${mx + w1 * 0.16},${(s1Top + s1Bot) * 0.58} ${mx + w1 * 0.48},${(s1Top + s1Bot) * 0.52}"
+            stroke="rgba(126, 103, 68, 0.45)" stroke-width="1.1" fill="none" stroke-dasharray="3 3"/>
       <!-- Upper topsail -->
-      <path d="M ${mx - w2 * 0.42},${s2Top} L ${mx + w2 * 0.46},${s2Top} Q ${mx + w2 * 0.66},${(s2Top + s2Bot) * 0.5} ${mx + w2 * 0.48},${s2Bot} L ${mx - w2 * 0.36},${s2Bot} Q ${mx - w2 * 0.16},${(s2Top + s2Bot) * 0.5} ${mx - w2 * 0.42},${s2Top} Z"
-            fill="url(#${sgid})" stroke="#8C7450" stroke-width="1.5" stroke-linejoin="round"/>
-      <!-- Yardarms -->
-      <line x1="${mx - w1 * 0.48}" y1="${s1Top}" x2="${mx + w1 * 0.5}" y2="${s1Top}" stroke="#361E0C" stroke-width="2.6" stroke-linecap="round"/>
-      <line x1="${mx - w2 * 0.46}" y1="${s2Top}" x2="${mx + w2 * 0.5}" y2="${s2Top}" stroke="#361E0C" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M ${mx - w2 * 0.44},${s2Top} L ${mx + w2 * 0.46},${s2Top} Q ${mx + w2 * 0.68},${(s2Top + s2Bot) * 0.5} ${mx + w2 * 0.48},${s2Bot} L ${mx - w2 * 0.36},${s2Bot} Q ${mx - w2 * 0.14},${(s2Top + s2Bot) * 0.5} ${mx - w2 * 0.44},${s2Top} Z"
+            fill="url(#${sgid})" stroke="#7E6744" stroke-width="1.4" stroke-linejoin="round"/>
+      <!-- Oak yardarms -->
+      <line x1="${mx - w1 * 0.5}" y1="${s1Top}" x2="${mx + w1 * 0.52}" y2="${s1Top}" stroke="#2F190A" stroke-width="2.6" stroke-linecap="round"/>
+      <line x1="${mx - w2 * 0.48}" y1="${s2Top}" x2="${mx + w2 * 0.5}" y2="${s2Top}" stroke="#2F190A" stroke-width="2.1" stroke-linecap="round"/>
       ${
         hasFlag
-          ? `<path d="M ${mx},${topY + 2} L ${mx - 22},${topY - 2} L ${mx - 17},${topY + 4} L ${mx - 22},${topY + 9} L ${mx},${topY + 8} Z" fill="#C92A2A" stroke="#7F1D1D" stroke-width="1"/>`
+          ? `<path d="M ${mx},${topY + 2} Q ${mx - 12},${topY - 2} ${mx - 24},${topY + 1} L ${mx - 18},${topY + 5} L ${mx - 24},${topY + 9} Q ${mx - 12},${topY + 7} ${mx},${topY + 8} Z" fill="${teamColors.flag}" stroke="${teamColors.flagDark}" stroke-width="1"/>`
           : ''
       }
     `;
   }
 
+  /**
+   * Subtle photorealistic metallic hull porthole strip for modern naval warships.
+   */
+  function renderPortholes(xStart, xEnd, y, step) {
+    let out = '<g fill="#15202B" stroke="rgba(215, 232, 248, 0.45)" stroke-width="0.8">';
+    for (let x = xStart; x <= xEnd; x += step) {
+      out += `<circle cx="${x}" cy="${y}" r="1.8"/>`;
+    }
+    out += '</g>';
+    return out;
+  }
+
   /* ========================================================================
-     1. TRUE SIDE-PROFILE WARSHIPS (200..500 wide)
-        Used directly in:
+     1. PHOTOREALISTIC SIDE-PROFILE WARSHIPS (200..500 wide)
+        Used in:
          - Bottom Firing Fleet Strip (each surviving boat fires its shots!)
-         - Mobile Horizontal Top Fleet Bar
-         - Horizontal ('H') & Diagonal ('D1' +45deg, 'D2' -45deg) Board Ships!
+         - Right-Side Desktop Fleet Rail & Mobile Top Fleet Bar
+         - Deploy Dock Previews & Sunk Ship Popup
+         - Horizontal ('H') & Upright Diagonals ('D1' +45deg, 'D2' -45deg) on board
      ======================================================================== */
 
-  function getCarrierSideMarkup(style, uid) {
-    // 500 x 200 — True 2x5 side-profile flagship / supercarrier!
+  function getCarrierSideMarkup(style, uid, team) {
+    // 500 x 200 — 2x5 Photorealistic Flagship / Nuclear Supercarrier
     const gid = `sidecar-${uid}`;
+    const sgid = `sidecar-sup-${uid}`;
+    const wgid = `sidecar-wl-${uid}`;
+
     if (style === 'classic') {
       return `
         <defs>
           <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="#7E4C28"/>
-            <stop offset="52%" stop-color="#532E14"/>
-            <stop offset="100%" stop-color="#2D1608"/>
+            <stop offset="0%" stop-color="#9A6439"/>
+            <stop offset="28%" stop-color="#6E4120"/>
+            <stop offset="72%" stop-color="#47260F"/>
+            <stop offset="100%" stop-color="#271306"/>
+          </linearGradient>
+          <linearGradient id="${wgid}" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="${team.hi}"/>
+            <stop offset="100%" stop-color="${team.dark}"/>
           </linearGradient>
         </defs>
-        <!-- Rigging stays -->
-        <g stroke="rgba(48, 28, 12, 0.55)" stroke-width="1.3">
-          <line x1="112" y1="22" x2="232" y2="12"/><line x1="232" y1="12" x2="354" y2="24"/>
-          <line x1="354" y1="24" x2="486" y2="94"/><line x1="112" y1="22" x2="32" y2="96"/>
+        <!-- Standing rigging between all 3 masts -->
+        <g stroke="rgba(42, 24, 10, 0.48)" stroke-width="1.2">
+          <line x1="116" y1="24" x2="236" y2="12"/><line x1="236" y1="12" x2="354" y2="24"/>
+          <line x1="354" y1="24" x2="488" y2="92"/><line x1="116" y1="24" x2="24" y2="96"/>
         </g>
-        <!-- Three towering square-rigged masts rising through the upper row (y=8..122) -->
-        ${renderClassicMast(116, 122, 98, 72, uid, 1, false)}
-        ${renderClassicMast(236, 122, 112, 86, uid, 2, true)}
-        ${renderClassicMast(354, 122, 100, 74, uid, 3, false)}
-        <!-- Bowsprit & twin forward triangular jibs -->
-        <line x1="422" y1="126" x2="494" y2="88" stroke="#3B200E" stroke-width="5" stroke-linecap="round"/>
-        <path d="M 358,42 Q 442,74 488,92 L 424,118 Z" fill="#F6EEDB" stroke="#8C7450" stroke-width="1.6"/>
-        <path d="M 362,64 Q 422,94 456,108 L 414,122 Z" fill="#EFE3C8" stroke="#8C7450" stroke-width="1.4"/>
-        <!-- Massive triple-decked First-Rate Ship-of-the-Line hull (lower row y=104..188) -->
-        <path d="M 14,102 L 96,112 L 418,118 C 454,118 474,132 480,148 L 456,184 L 46,184 L 18,154 Z"
-              fill="url(#${gid})" stroke="#1E0F05" stroke-width="3.6" stroke-linejoin="round"/>
-        <!-- Ornate gilded triple-lantern stern castle -->
-        <path d="M 10,92 L 94,106 L 94,158 L 22,154 Z" fill="#633619" stroke="#ECC05B" stroke-width="2.6"/>
-        <rect x="20" y="106" width="58" height="14" rx="2" fill="#991B1B" stroke="#F0C764" stroke-width="1.5"/>
-        <circle cx="14" cy="96" r="5" fill="#FDE047" stroke="#8F5E12" stroke-width="1.5"/>
-        <!-- Dual golden Nelson-chequer gunport stripes -->
-        <line x1="98" y1="138" x2="444" y2="140" stroke="#F4D587" stroke-width="6.5"/>
-        <line x1="98" y1="158" x2="438" y2="160" stroke="#F4D587" stroke-width="6.5"/>
-        <line x1="102" y1="138" x2="442" y2="140" stroke="#1A1008" stroke-width="5.5" stroke-dasharray="9 11"/>
-        <line x1="102" y1="158" x2="436" y2="160" stroke="#1A1008" stroke-width="5.5" stroke-dasharray="9 11"/>
-        <!-- Copper-sheathed red-oxide waterline -->
-        <path d="M 38,174 L 460,174 L 454,185 L 46,185 Z" fill="#8C2D22"/>
+        <!-- Three towering square-rigged masts rising cleanly through upper row -->
+        ${renderClassicMast(116, 120, 98, 74, uid, 1, team, false)}
+        ${renderClassicMast(236, 120, 110, 88, uid, 2, team, true)}
+        ${renderClassicMast(354, 120, 98, 74, uid, 3, team, false)}
+        <!-- Bowsprit, dolphin striker & billowing forward triangular jibs -->
+        <line x1="422" y1="124" x2="494" y2="86" stroke="#3B200E" stroke-width="4.8" stroke-linecap="round"/>
+        <path d="M 358,40 Q 444,72 490,90 L 424,116 Z" fill="#FCF6E6" stroke="#8C7450" stroke-width="1.5"/>
+        <path d="M 362,64 Q 422,94 458,107 L 414,121 Z" fill="#EDE1C4" stroke="#8C7450" stroke-width="1.3"/>
+        <!-- Heavy sculpted 3-deck oak hull with upper deck rail highlight -->
+        <path d="M 14,100 L 96,111 L 418,117 C 454,117 475,131 482,148 L 456,184 L 46,184 L 18,154 Z"
+              fill="url(#${gid})" stroke="#1B0D04" stroke-width="3.2" stroke-linejoin="round"/>
+        <path d="M 96,114 L 424,120" stroke="rgba(255, 232, 194, 0.35)" stroke-width="2"/>
+        <!-- Ornate gilded stern gallery with warmly lit cabin windows -->
+        <path d="M 10,90 L 96,105 L 96,158 L 22,154 Z" fill="#5D3316" stroke="#ECC05B" stroke-width="2.4"/>
+        <rect x="20" y="106" width="60" height="14" rx="2" fill="${team.base}" stroke="#F2CA6B" stroke-width="1.5"/>
+        <g fill="#FEF08A" opacity="0.92">
+          <rect x="26" y="109" width="8" height="8" rx="1"/><rect x="38" y="109" width="8" height="8" rx="1"/>
+          <rect x="50" y="109" width="8" height="8" rx="1"/><rect x="62" y="109" width="8" height="8" rx="1"/>
+        </g>
+        <circle cx="14" cy="94" r="5" fill="#FDE047" stroke="#8F5E12" stroke-width="1.5"/>
+        <!-- Dual broadside gunport decks with subtle brass cannon tips -->
+        <line x1="98" y1="137" x2="446" y2="139" stroke="#F4D587" stroke-width="6.5"/>
+        <line x1="98" y1="156" x2="438" y2="158" stroke="#F4D587" stroke-width="6.5"/>
+        <line x1="102" y1="137" x2="444" y2="139" stroke="#180E07" stroke-width="5.2" stroke-dasharray="8 11"/>
+        <line x1="102" y1="156" x2="436" y2="158" stroke="#180E07" stroke-width="5.2" stroke-dasharray="8 11"/>
+        <!-- Team-colored lower hull waterline stripe (Blue for P1, Red for P2) -->
+        <path d="M 38,172 L 461,172 L 456,184 L 46,184 Z" fill="url(#${wgid})"/>
         ${renderWaterline(14, 488, 185)}
       `;
     }
 
-    // 500 x 200 — Modern Side-Profile Nuclear Supercarrier (tall island & radar tower in upper row!)
+    // Modern 500 x 200 — Photorealistic Nuclear Supercarrier with PBR-style steel shading & team waterline
     return `
       <defs>
         <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#9BA6B2"/>
-          <stop offset="48%" stop-color="#6E7985"/>
-          <stop offset="100%" stop-color="#3E4752"/>
+          <stop offset="0%" stop-color="#BAC5D0"/>
+          <stop offset="16%" stop-color="#8C98A5"/>
+          <stop offset="65%" stop-color="#5B6673"/>
+          <stop offset="100%" stop-color="#353E48"/>
+        </linearGradient>
+        <linearGradient id="${sgid}" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#A8B4C0"/>
+          <stop offset="55%" stop-color="#697582"/>
+          <stop offset="100%" stop-color="#3D4650"/>
+        </linearGradient>
+        <linearGradient id="${wgid}" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="${team.hi}"/>
+          <stop offset="100%" stop-color="${team.dark}"/>
         </linearGradient>
       </defs>
-      <!-- Towering starboard control island, phased-array radar & lattice mast (upper row y=16..118) -->
-      <line x1="252" y1="14" x2="252" y2="62" stroke="#363E47" stroke-width="3.4"/>
-      <line x1="238" y1="28" x2="266" y2="28" stroke="#47515C" stroke-width="2.6"/>
-      <line x1="296" y1="26" x2="296" y2="68" stroke="#363E47" stroke-width="3"/>
-      <rect x="288" y="32" width="16" height="8" rx="1.5" fill="#CBD5E1" stroke="#2D343C" stroke-width="1.4"/>
-      <path d="M 224,118 L 232,56 L 316,56 L 328,74 L 328,118 Z"
-            fill="#64707C" stroke="#272E36" stroke-width="3" stroke-linejoin="round"/>
-      <!-- Bridge panoramic windows & hull pennant '68' -->
-      <rect x="242" y="64" width="64" height="10" rx="2" fill="#18222D" stroke="#9AA5B1" stroke-width="1.2"/>
-      <rect x="246" y="84" width="48" height="10" rx="2" fill="#232B34"/>
-      <text x="274" y="110" font-family="sans-serif" font-size="16" font-weight="900" fill="#F1F5F9" text-anchor="middle">CVN</text>
-      <!-- Parked carrier fighter silhouettes on upper flight deck -->
-      <g fill="#47525E" stroke="#1E242B" stroke-width="1.4">
-        <path d="M 96,118 L 116,108 L 146,112 L 154,118 Z"/>
-        <path d="M 102,110 L 96,100 L 110,108 Z"/>
-        <path d="M 366,118 L 386,108 L 416,112 L 424,118 Z"/>
-        <path d="M 372,110 L 366,100 L 380,108 Z"/>
+      <!-- Phased-array radar mast, satellite radomes & communication antennas (upper row) -->
+      <line x1="252" y1="12" x2="252" y2="62" stroke="#333C46" stroke-width="3.2"/>
+      <line x1="236" y1="26" x2="268" y2="26" stroke="#4D5763" stroke-width="2.4"/>
+      <line x1="240" y1="38" x2="264" y2="38" stroke="#4D5763" stroke-width="2"/>
+      <line x1="296" y1="22" x2="296" y2="66" stroke="#333C46" stroke-width="2.8"/>
+      <rect x="286" y="28" width="20" height="9" rx="2" fill="#E2E8F0" stroke="#2D343C" stroke-width="1.3"/>
+      <circle cx="274" cy="48" r="6" fill="#E2E8F0" stroke="#475569" stroke-width="1.3"/>
+      <!-- Sculpted armored control island with dark recessed bridge glazing -->
+      <path d="M 222,116 L 230,54 L 316,54 L 330,74 L 330,116 Z"
+            fill="url(#${sgid})" stroke="#222931" stroke-width="2.8" stroke-linejoin="round"/>
+      <rect x="240" y="61" width="68" height="10" rx="2" fill="#101A24" stroke="#9AA5B1" stroke-width="1.2"/>
+      <line x1="244" y1="64" x2="302" y2="64" stroke="rgba(147, 197, 253, 0.45)" stroke-width="1.4"/>
+      <rect x="244" y="80" width="52" height="9" rx="1.5" fill="#18222C"/>
+      <rect x="232" y="106" width="94" height="5" fill="${team.hi}" opacity="0.9"/>
+      <!-- Detailed parked carrier fighter jets on upper deck -->
+      <g fill="#4B5663" stroke="#1C2229" stroke-width="1.3">
+        <path d="M 88,116 L 114,106 L 148,111 L 158,116 Z"/>
+        <path d="M 96,109 L 89,98 L 106,107 Z"/>
+        <path d="M 358,116 L 384,106 L 418,111 L 428,116 Z"/>
+        <path d="M 366,109 L 359,98 L 376,107 Z"/>
       </g>
-      <!-- Flared overhanging flight deck & armored steel hull (lower row y=116..186) -->
-      <path d="M 10,116 L 488,116 L 488,128 L 464,132 L 444,184 L 46,184 L 24,134 L 10,128 Z"
-            fill="url(#${gid})" stroke="#222931" stroke-width="3.6" stroke-linejoin="round"/>
-      <!-- Flight deck trim & hangar bay doors -->
-      <rect x="12" y="116" width="474" height="9" fill="#464F59" stroke="#222931" stroke-width="1.6"/>
-      <line x1="20" y1="120" x2="478" y2="120" stroke="#F4D03F" stroke-width="1.8" stroke-dasharray="14 12" opacity="0.8"/>
-      <rect x="118" y="138" width="54" height="24" rx="2" fill="#2B333C" stroke="#8592A0" stroke-width="1.4"/>
-      <rect x="348" y="138" width="54" height="24" rx="2" fill="#2B333C" stroke="#8592A0" stroke-width="1.4"/>
-      <!-- Crimson anti-fouling boot-top waterline -->
-      <path d="M 42,174 L 448,174 L 444,184 L 46,184 Z" fill="#9E2A2B"/>
+      <!-- Overhanging flight deck & flared riveted steel hull -->
+      <path d="M 10,116 L 488,116 L 488,127 L 464,132 L 444,184 L 46,184 L 24,134 L 10,127 Z"
+            fill="url(#${gid})" stroke="#1E252D" stroke-width="3.2" stroke-linejoin="round"/>
+      <!-- Ambient occlusion shadow under overhanging flight deck -->
+      <path d="M 24,127 L 464,127 L 460,136 L 28,136 Z" fill="rgba(10, 16, 24, 0.42)"/>
+      <!-- Asphalt deck edge + foul line -->
+      <rect x="12" y="116" width="474" height="8" fill="#3F4852" stroke="#1E252D" stroke-width="1.4"/>
+      <line x1="20" y1="120" x2="478" y2="120" stroke="#F4D03F" stroke-width="1.6" stroke-dasharray="14 12" opacity="0.85"/>
+      <!-- Recessed aircraft hangar bay doors & side sponsons -->
+      <rect x="114" y="139" width="56" height="23" rx="2" fill="#232B34" stroke="#8592A0" stroke-width="1.3"/>
+      <rect x="344" y="139" width="56" height="23" rx="2" fill="#232B34" stroke="#8592A0" stroke-width="1.3"/>
+      <rect x="218" y="142" width="84" height="16" rx="2" fill="#46505B" stroke="#252C34" stroke-width="1.3"/>
+      ${renderPortholes(56, 102, 146, 11)}
+      ${renderPortholes(410, 444, 146, 11)}
+      <!-- Team-colored lower hull boot-top waterline (Blue for P1, Red for P2) -->
+      <path d="M 42,172 L 448,172 L 444,184 L 46,184 Z" fill="url(#${wgid})"/>
       ${renderWaterline(14, 484, 185)}
     `;
   }
 
-  function getLinearSideMarkup(shipId, style, uid) {
+  function getLinearSideMarkup(shipId, style, uid, team) {
     const gid = `sidelin-${shipId}-${uid}`;
+    const sgid = `sidelin-sup-${shipId}-${uid}`;
+    const wgid = `sidelin-wl-${shipId}-${uid}`;
 
     if (style === 'classic') {
       switch (shipId) {
         case 'battleship':
-          // 500 x 100 — 3/4 Side-Profile Man-of-War
+          // 500 x 100 — Photorealistic 19th-Century Man-of-War
           return `
             <defs>
               <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#764522"/>
-                <stop offset="55%" stop-color="#4F2C14"/>
-                <stop offset="100%" stop-color="#2D1608"/>
+                <stop offset="0%" stop-color="#925C33"/>
+                <stop offset="45%" stop-color="#5D3518"/>
+                <stop offset="100%" stop-color="#291407"/>
+              </linearGradient>
+              <linearGradient id="${wgid}" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="${team.hi}"/>
+                <stop offset="100%" stop-color="${team.dark}"/>
               </linearGradient>
             </defs>
-            ${renderClassicMast(126, 62, 54, 62, uid, 1, false)}
-            ${renderClassicMast(248, 62, 58, 72, uid, 2, true)}
-            ${renderClassicMast(364, 62, 52, 60, uid, 3, false)}
-            <line x1="432" y1="62" x2="494" y2="38" stroke="#3B200E" stroke-width="4" stroke-linecap="round"/>
-            <path d="M 368,18 Q 442,36 488,42 L 434,58 Z" fill="#F6EEDB" stroke="#8C7450" stroke-width="1.4"/>
-            <path d="M 10,50 L 82,58 L 432,60 C 460,60 476,68 480,78 L 456,92 L 38,92 L 14,76 Z"
-                  fill="url(#${gid})" stroke="#1E0F05" stroke-width="3" stroke-linejoin="round"/>
-            <rect x="14" y="48" width="60" height="26" rx="2" fill="#633619" stroke="#E8BA54" stroke-width="2"/>
+            ${renderClassicMast(126, 61, 53, 64, uid, 1, team, false)}
+            ${renderClassicMast(248, 61, 57, 74, uid, 2, team, true)}
+            ${renderClassicMast(364, 61, 51, 62, uid, 3, team, false)}
+            <line x1="432" y1="61" x2="494" y2="37" stroke="#3B200E" stroke-width="3.8" stroke-linecap="round"/>
+            <path d="M 368,18 Q 444,35 490,41 L 434,57 Z" fill="#FCF6E6" stroke="#8C7450" stroke-width="1.3"/>
+            <path d="M 10,49 L 82,58 L 432,60 C 460,60 476,68 481,78 L 456,92 L 38,92 L 14,76 Z"
+                  fill="url(#${gid})" stroke="#1B0D04" stroke-width="2.8" stroke-linejoin="round"/>
+            <rect x="14" y="48" width="60" height="25" rx="2" fill="#5D3316" stroke="#E8BA54" stroke-width="1.8"/>
+            <rect x="20" y="53" width="46" height="8" rx="1" fill="${team.base}" stroke="#F2CA6B" stroke-width="1"/>
             <line x1="84" y1="72" x2="452" y2="73" stroke="#F4D587" stroke-width="5"/>
-            <line x1="88" y1="72" x2="450" y2="73" stroke="#1C1108" stroke-width="4.2" stroke-dasharray="8 9"/>
-            <path d="M 34,85 L 460,85 L 456,92 L 38,92 Z" fill="#8C2D22"/>
+            <line x1="88" y1="72" x2="450" y2="73" stroke="#180F08" stroke-width="4" stroke-dasharray="8 9"/>
+            <path d="M 34,84 L 460,84 L 456,92 L 38,92 Z" fill="url(#${wgid})"/>
             ${renderWaterline(12, 488, 92)}
           `;
 
@@ -201,649 +281,708 @@
           return `
             <defs>
               <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#8B5A32"/>
-                <stop offset="55%" stop-color="#653C1C"/>
-                <stop offset="100%" stop-color="#3B210D"/>
+                <stop offset="0%" stop-color="#A67042"/>
+                <stop offset="48%" stop-color="#6B401E"/>
+                <stop offset="100%" stop-color="#331B0A"/>
+              </linearGradient>
+              <linearGradient id="${wgid}" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="${team.hi}"/>
+                <stop offset="100%" stop-color="${team.dark}"/>
               </linearGradient>
             </defs>
-            ${renderClassicMast(116, 62, 50, 56, uid, 1, false)}
-            ${renderClassicMast(220, 62, 56, 66, uid, 2, false)}
-            ${renderClassicMast(308, 62, 48, 52, uid, 3, false)}
-            <path d="M 220,8 L 198,5 L 203,10 L 198,14 L 220,13 Z" fill="#1D4ED8"/>
-            <line x1="348" y1="62" x2="396" y2="42" stroke="#3E2310" stroke-width="3.6" stroke-linecap="round"/>
-            <path d="M 312,24 Q 364,38 392,44 L 350,58 Z" fill="#F6EEDB" stroke="#8C7450" stroke-width="1.3"/>
-            <path d="M 10,56 L 64,61 L 346,61 C 368,61 380,70 384,78 L 364,92 L 32,92 L 14,78 Z"
-                  fill="url(#${gid})" stroke="#221206" stroke-width="3" stroke-linejoin="round"/>
-            <line x1="56" y1="73" x2="362" y2="74" stroke="#F8F4EA" stroke-width="4.5"/>
-            <line x1="60" y1="73" x2="360" y2="74" stroke="#1E140B" stroke-width="3.8" stroke-dasharray="8 8"/>
-            <path d="M 28,85 L 368,85 L 364,92 L 32,92 Z" fill="#8C2D22"/>
+            ${renderClassicMast(116, 61, 49, 56, uid, 1, team, false)}
+            ${renderClassicMast(220, 61, 55, 66, uid, 2, team, true)}
+            ${renderClassicMast(308, 61, 47, 52, uid, 3, team, false)}
+            <line x1="348" y1="61" x2="396" y2="41" stroke="#3E2310" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M 312,23 Q 364,37 392,43 L 350,57 Z" fill="#FCF6E6" stroke="#8C7450" stroke-width="1.2"/>
+            <path d="M 10,55 L 64,61 L 346,61 C 368,61 380,70 385,78 L 364,92 L 32,92 L 14,78 Z"
+                  fill="url(#${gid})" stroke="#1E1005" stroke-width="2.8" stroke-linejoin="round"/>
+            <line x1="56" y1="73" x2="362" y2="74" stroke="#F8F4EA" stroke-width="4.4"/>
+            <line x1="60" y1="73" x2="360" y2="74" stroke="#1E140B" stroke-width="3.6" stroke-dasharray="8 8"/>
+            <path d="M 28,84 L 368,84 L 364,92 L 32,92 Z" fill="url(#${wgid})"/>
             ${renderWaterline(10, 390, 92)}
           `;
 
         case 'destroyer':
-          // 300 x 100 — Nimble Mahogany Brigantine (1 square foresail + sweeping gaff mainsail)
+          // 300 x 100 — Mahogany Brigantine
           return `
             <defs>
               <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#8A4728"/>
-                <stop offset="55%" stop-color="#5E2E17"/>
-                <stop offset="100%" stop-color="#381A0C"/>
+                <stop offset="0%" stop-color="#A45A36"/>
+                <stop offset="50%" stop-color="#623017"/>
+                <stop offset="100%" stop-color="#311609"/>
+              </linearGradient>
+              <linearGradient id="${wgid}" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="${team.hi}"/>
+                <stop offset="100%" stop-color="${team.dark}"/>
               </linearGradient>
             </defs>
-            <!-- Sweeping aft gaff mainsail -->
-            <line x1="112" y1="64" x2="112" y2="12" stroke="#3B200E" stroke-width="3.4"/>
-            <path d="M 110,20 L 34,34 L 28,58 L 110,58 Z" fill="#F8F0DF" stroke="#8C7450" stroke-width="1.6"/>
-            <line x1="110" y1="20" x2="34" y2="34" stroke="#3B200E" stroke-width="2.4"/>
-            <!-- Square foresail -->
-            ${renderClassicMast(196, 63, 52, 56, uid, 1, false)}
-            <line x1="246" y1="64" x2="294" y2="44" stroke="#3B200E" stroke-width="3.4" stroke-linecap="round"/>
-            <path d="M 200,22 Q 256,38 290,46 L 248,60 Z" fill="#F6EEDB" stroke="#8C7450" stroke-width="1.4"/>
-            <path d="M 10,58 L 54,63 L 248,63 C 268,64 278,72 282,80 L 264,92 L 28,92 L 14,78 Z"
-                  fill="url(#${gid})" stroke="#1E0E06" stroke-width="3" stroke-linejoin="round"/>
-            <line x1="40" y1="74" x2="262" y2="74" stroke="#E0A83B" stroke-width="2.2"/>
+            <line x1="112" y1="63" x2="112" y2="11" stroke="#3B200E" stroke-width="3.4"/>
+            <path d="M 110,19 L 32,33 L 26,57 L 110,57 Z" fill="#FBF4E4" stroke="#8C7450" stroke-width="1.5"/>
+            <line x1="110" y1="19" x2="32" y2="33" stroke="#3B200E" stroke-width="2.4"/>
+            ${renderClassicMast(196, 62, 51, 56, uid, 1, team, true)}
+            <line x1="246" y1="63" x2="294" y2="43" stroke="#3B200E" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M 200,21 Q 256,37 290,45 L 248,59 Z" fill="#FCF6E6" stroke="#8C7450" stroke-width="1.3"/>
+            <path d="M 10,57 L 54,62 L 248,62 C 268,63 278,72 282,80 L 264,92 L 28,92 L 14,78 Z"
+                  fill="url(#${gid})" stroke="#1E0E06" stroke-width="2.8" stroke-linejoin="round"/>
+            <line x1="40" y1="73" x2="262" y2="73" stroke="#E0A83B" stroke-width="2"/>
+            <path d="M 24,84 L 268,84 L 264,92 L 28,92 Z" fill="url(#${wgid})"/>
             ${renderWaterline(10, 288, 92)}
           `;
 
         case 'patrol':
         default:
-          // 200 x 100 — Fast Honey-Teak Schooner (twin triangular racing sails)
+          // 200 x 100 — Fast Honey-Teak Schooner
           return `
             <defs>
               <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#C4864A"/>
-                <stop offset="55%" stop-color="#965F2E"/>
-                <stop offset="100%" stop-color="#5E3818"/>
+                <stop offset="0%" stop-color="#D6995B"/>
+                <stop offset="50%" stop-color="#9B6330"/>
+                <stop offset="100%" stop-color="#573314"/>
+              </linearGradient>
+              <linearGradient id="${wgid}" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="${team.hi}"/>
+                <stop offset="100%" stop-color="${team.dark}"/>
               </linearGradient>
             </defs>
-            <line x1="78" y1="64" x2="84" y2="10" stroke="#4D2C14" stroke-width="3.2"/>
-            <line x1="132" y1="64" x2="136" y2="18" stroke="#4D2C14" stroke-width="2.8"/>
-            <path d="M 83,12 L 20,58 L 78,58 Z" fill="#FFFBF0" stroke="#8C7450" stroke-width="1.6"/>
-            <path d="M 135,20 L 86,58 L 132,58 Z" fill="#F5ECD8" stroke="#8C7450" stroke-width="1.5"/>
-            <path d="M 136,24 L 194,52 L 146,60 Z" fill="#FAF3E3" stroke="#8C7450" stroke-width="1.4"/>
-            <line x1="158" y1="64" x2="196" y2="50" stroke="#4D2C14" stroke-width="3" stroke-linecap="round"/>
-            <path d="M 10,60 L 42,64 L 158,64 C 174,65 182,73 186,80 L 172,92 L 24,92 L 14,78 Z"
-                  fill="url(#${gid})" stroke="#2C180A" stroke-width="2.8" stroke-linejoin="round"/>
+            <line x1="78" y1="63" x2="84" y2="9" stroke="#4D2C14" stroke-width="3"/>
+            <line x1="132" y1="63" x2="136" y2="17" stroke="#4D2C14" stroke-width="2.6"/>
+            <path d="M 83,11 L 18,57 L 78,57 Z" fill="#FFFDF5" stroke="#8C7450" stroke-width="1.5"/>
+            <path d="M 135,19 L 86,57 L 132,57 Z" fill="#F4EAD4" stroke="#8C7450" stroke-width="1.4"/>
+            <path d="M 136,23 L 194,51 L 146,59 Z" fill="#FAF3E3" stroke="#8C7450" stroke-width="1.3"/>
+            <line x1="158" y1="63" x2="196" y2="49" stroke="#4D2C14" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M 10,59 L 42,63 L 158,63 C 174,64 182,73 186,80 L 172,92 L 24,92 L 14,78 Z"
+                  fill="url(#${gid})" stroke="#2C180A" stroke-width="2.6" stroke-linejoin="round"/>
+            <path d="M 20,85 L 176,85 L 172,92 L 24,92 Z" fill="url(#${wgid})"/>
             ${renderWaterline(10, 190, 92)}
           `;
       }
     }
 
-    // Modern Steel Fleet Side-Profile Warships
+    // Modern Photorealistic Steel Fleet Side-Profiles
     switch (shipId) {
       case 'battleship':
-        // 500 x 100 — Iowa-Class Heavy Battleship
+        // 500 x 100 — Photorealistic Iowa-Class Heavy Battleship
         return `
           <defs>
             <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#A6B0BA"/>
-              <stop offset="52%" stop-color="#75808B"/>
-              <stop offset="100%" stop-color="#444D57"/>
+              <stop offset="0%" stop-color="#C0CBD6"/>
+              <stop offset="22%" stop-color="#8B97A4"/>
+              <stop offset="68%" stop-color="#586370"/>
+              <stop offset="100%" stop-color="#333C46"/>
+            </linearGradient>
+            <linearGradient id="${sgid}" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#A8B4C0"/>
+              <stop offset="60%" stop-color="#626E7A"/>
+              <stop offset="100%" stop-color="#3A434D"/>
+            </linearGradient>
+            <linearGradient id="${wgid}" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="${team.hi}"/>
+              <stop offset="100%" stop-color="${team.dark}"/>
             </linearGradient>
           </defs>
-          <!-- Towering pagoda bridge, fire-control radar & twin raked funnels -->
-          <line x1="214" y1="8" x2="214" y2="34" stroke="#363E47" stroke-width="2.6"/>
-          <line x1="202" y1="18" x2="226" y2="18" stroke="#4A545E" stroke-width="2.2"/>
-          <path d="M 164,60 L 172,30 L 200,30 L 204,20 L 228,20 L 236,36 L 248,36 L 254,60 Z"
-                fill="#616C77" stroke="#283038" stroke-width="2.4" stroke-linejoin="round"/>
-          <!-- Twin angled smokestacks -->
-          <polygon points="256,60 264,26 282,26 276,60" fill="#515B66" stroke="#252C34" stroke-width="2.2"/>
-          <polygon points="264,26 282,26 280,32 262,32" fill="#1F262E"/>
-          <polygon points="288,60 296,32 312,32 306,60" fill="#515B66" stroke="#252C34" stroke-width="2.2"/>
-          <polygon points="296,32 312,32 310,38 294,38" fill="#1F262E"/>
-          <!-- Triple heavy naval gun turrets (Aft, B-superfiring, Forward A) -->
-          <g stroke="#22282F" stroke-width="2">
-            <rect x="64" y="48" width="38" height="14" rx="3" fill="#4E5863"/>
-            <line x1="64" y1="53" x2="28" y2="46" stroke-width="3.2" stroke-linecap="round"/>
-            <rect x="336" y="42" width="36" height="16" rx="3" fill="#4E5863"/>
-            <line x1="372" y1="47" x2="408" y2="39" stroke-width="3.2" stroke-linecap="round"/>
-            <rect x="386" y="48" width="38" height="14" rx="3" fill="#4E5863"/>
-            <line x1="424" y1="53" x2="464" y2="46" stroke-width="3.4" stroke-linecap="round"/>
+          <!-- Tall fire-control radar mast & lattice yardarms -->
+          <line x1="214" y1="6" x2="214" y2="34" stroke="#313A44" stroke-width="2.6"/>
+          <line x1="200" y1="15" x2="228" y2="15" stroke="#4D5865" stroke-width="2"/>
+          <line x1="204" y1="23" x2="224" y2="23" stroke="#4D5865" stroke-width="1.6"/>
+          <!-- Sculpted armored pagoda bridge superstructure -->
+          <path d="M 160,60 L 169,30 L 198,30 L 203,18 L 228,18 L 236,36 L 249,36 L 255,60 Z"
+                fill="url(#${sgid})" stroke="#222931" stroke-width="2.2" stroke-linejoin="round"/>
+          <rect x="206" y="23" width="18" height="5" rx="1" fill="#101A24"/>
+          <rect x="174" y="36" width="56" height="6" rx="1" fill="#1A2430"/>
+          <!-- Twin raked armored smokestacks with soot caps -->
+          <polygon points="256,60 264,25 282,25 276,60" fill="url(#${sgid})" stroke="#222931" stroke-width="2"/>
+          <polygon points="264,25 282,25 280,31 262,31" fill="#181E26"/>
+          <polygon points="288,60 296,31 312,31 306,60" fill="url(#${sgid})" stroke="#222931" stroke-width="2"/>
+          <polygon points="296,31 312,31 310,37 294,37" fill="#181E26"/>
+          <!-- Triple 16-inch main battery turrets (Aft, Superfiring B, Bow A) -->
+          <g stroke="#1E242B" stroke-width="1.9">
+            <rect x="62" y="48" width="38" height="14" rx="3" fill="#525D68"/>
+            <line x1="62" y1="53" x2="24" y2="46" stroke-width="3.2" stroke-linecap="round"/>
+            <line x1="62" y1="57" x2="28" y2="51" stroke-width="2.4" stroke-linecap="round"/>
+            <rect x="334" y="41" width="36" height="16" rx="3" fill="#525D68"/>
+            <line x1="370" y1="46" x2="410" y2="38" stroke-width="3.2" stroke-linecap="round"/>
+            <rect x="384" y="48" width="38" height="14" rx="3" fill="#525D68"/>
+            <line x1="422" y1="53" x2="466" y2="45" stroke-width="3.4" stroke-linecap="round"/>
+            <line x1="422" y1="57" x2="460" y2="51" stroke-width="2.4" stroke-linecap="round"/>
           </g>
-          <!-- Long sleek battleship hull with clipper bow -->
-          <path d="M 10,60 L 456,60 L 494,54 L 468,91 L 24,91 L 12,76 Z"
-                fill="url(#${gid})" stroke="#242B32" stroke-width="3.2" stroke-linejoin="round"/>
-          <path d="M 22,84 L 472,84 L 468,91 L 24,91 Z" fill="#9E2A2B"/>
+          <!-- Armored battleship hull with specular deck sheer & portholes -->
+          <path d="M 10,60 L 456,60 L 494,53 L 468,91 L 24,91 L 12,76 Z"
+                fill="url(#${gid})" stroke="#1E252D" stroke-width="2.8" stroke-linejoin="round"/>
+          <line x1="16" y1="62" x2="486" y2="56" stroke="rgba(255, 255, 255, 0.42)" stroke-width="1.5"/>
+          ${renderPortholes(52, 434, 71, 24)}
+          <!-- Team-colored lower hull waterline (Blue for P1, Red for P2) -->
+          <path d="M 22,83 L 472,83 L 468,91 L 24,91 Z" fill="url(#${wgid})"/>
           ${renderWaterline(14, 484, 92)}
         `;
 
       case 'cruiser':
-        // 400 x 100 — Aegis Guided-Missile Cruiser
+        // 400 x 100 — Photorealistic Aegis Guided-Missile Cruiser
         return `
           <defs>
             <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#A4AEB8"/>
-              <stop offset="52%" stop-color="#76818C"/>
-              <stop offset="100%" stop-color="#454E58"/>
+              <stop offset="0%" stop-color="#BEC9D4"/>
+              <stop offset="22%" stop-color="#8A96A3"/>
+              <stop offset="70%" stop-color="#586370"/>
+              <stop offset="100%" stop-color="#353E48"/>
+            </linearGradient>
+            <linearGradient id="${sgid}" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#A6B2BE"/>
+              <stop offset="60%" stop-color="#626E7A"/>
+              <stop offset="100%" stop-color="#3A434D"/>
+            </linearGradient>
+            <linearGradient id="${wgid}" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="${team.hi}"/>
+              <stop offset="100%" stop-color="${team.dark}"/>
             </linearGradient>
           </defs>
-          <!-- Tall lattice radar mast & Aegis octagonal bridge -->
-          <line x1="178" y1="10" x2="178" y2="36" stroke="#363E47" stroke-width="2.4"/>
-          <line x1="166" y1="19" x2="190" y2="19" stroke="#4D5762" stroke-width="2.2"/>
-          <line x1="234" y1="16" x2="234" y2="40" stroke="#363E47" stroke-width="2.2"/>
-          <path d="M 96,62 L 106,44 L 154,44 L 164,26 L 214,26 L 222,38 L 266,38 L 278,62 Z"
-                fill="#626D78" stroke="#283038" stroke-width="2.4" stroke-linejoin="round"/>
-          <rect x="174" y="34" width="28" height="12" rx="2" fill="#9AA5B1" stroke="#283038" stroke-width="1.4"/>
-          <!-- Forward rapid-fire deck gun & VLS launchers -->
-          <rect x="306" y="48" width="26" height="14" rx="4" fill="#4D5762" stroke="#232930" stroke-width="2"/>
-          <line x1="332" y1="53" x2="362" y2="46" stroke="#232930" stroke-width="3" stroke-linecap="round"/>
-          <rect x="52" y="52" width="24" height="10" rx="2" fill="#4D5762" stroke="#232930" stroke-width="1.8"/>
+          <line x1="178" y1="9" x2="178" y2="36" stroke="#313A44" stroke-width="2.4"/>
+          <line x1="164" y1="18" x2="192" y2="18" stroke="#4D5865" stroke-width="2"/>
+          <line x1="234" y1="15" x2="234" y2="40" stroke="#313A44" stroke-width="2.2"/>
+          <path d="M 94,62 L 106,43 L 154,43 L 164,25 L 214,25 L 222,37 L 266,37 L 280,62 Z"
+                fill="url(#${sgid})" stroke="#222931" stroke-width="2.2" stroke-linejoin="round"/>
+          <!-- Phased-array Aegis SPY-1 octagonal radar plate -->
+          <rect x="174" y="32" width="28" height="12" rx="2" fill="#B6C2CE" stroke="#283038" stroke-width="1.3"/>
+          <rect x="116" y="48" width="32" height="6" rx="1" fill="#18222C"/>
+          <!-- Forward rapid-fire 5-inch deck gun & stern VLS -->
+          <path d="M 304,62 L 310,48 L 332,48 L 336,62 Z" fill="#525D68" stroke="#20262D" stroke-width="1.8"/>
+          <line x1="333" y1="53" x2="364" y2="45" stroke="#20262D" stroke-width="3" stroke-linecap="round"/>
+          <rect x="50" y="52" width="26" height="10" rx="2" fill="#4E5863" stroke="#20262D" stroke-width="1.6"/>
           <!-- Sleek cruiser hull -->
-          <path d="M 10,62 L 364,62 L 395,55 L 372,91 L 22,91 L 12,77 Z"
-                fill="url(#${gid})" stroke="#242B32" stroke-width="3.2" stroke-linejoin="round"/>
-          <path d="M 20,84 L 376,84 L 372,91 L 22,91 Z" fill="#9E2A2B"/>
+          <path d="M 10,62 L 364,62 L 395,54 L 372,91 L 22,91 L 12,77 Z"
+                fill="url(#${gid})" stroke="#1E252D" stroke-width="2.8" stroke-linejoin="round"/>
+          <line x1="16" y1="64" x2="388" y2="57" stroke="rgba(255, 255, 255, 0.4)" stroke-width="1.4"/>
+          ${renderPortholes(42, 342, 72, 24)}
+          <path d="M 20,83 L 376,83 L 372,91 L 22,91 Z" fill="url(#${wgid})"/>
           ${renderWaterline(12, 386, 92)}
         `;
 
       case 'destroyer':
-        // 300 x 100 — Fast Aegis Destroyer
+        // 300 x 100 — Photorealistic Arleigh Burke Stealth Destroyer
         return `
           <defs>
             <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#A6B0BA"/>
-              <stop offset="52%" stop-color="#77828D"/>
-              <stop offset="100%" stop-color="#48515B"/>
+              <stop offset="0%" stop-color="#C0CBD6"/>
+              <stop offset="22%" stop-color="#8A96A3"/>
+              <stop offset="70%" stop-color="#586370"/>
+              <stop offset="100%" stop-color="#353E48"/>
+            </linearGradient>
+            <linearGradient id="${sgid}" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#A6B2BE"/>
+              <stop offset="60%" stop-color="#606C78"/>
+              <stop offset="100%" stop-color="#3A434D"/>
+            </linearGradient>
+            <linearGradient id="${wgid}" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="${team.hi}"/>
+              <stop offset="100%" stop-color="${team.dark}"/>
             </linearGradient>
           </defs>
-          <line x1="154" y1="14" x2="154" y2="38" stroke="#363E47" stroke-width="2.4"/>
-          <line x1="144" y1="22" x2="164" y2="22" stroke="#4D5762" stroke-width="2"/>
-          <path d="M 74,63 L 84,46 L 128,46 L 138,32 L 182,32 L 194,63 Z"
-                fill="#626D78" stroke="#283038" stroke-width="2.3" stroke-linejoin="round"/>
-          <rect x="148" y="39" width="24" height="8" rx="1.5" fill="#1D2630"/>
-          <!-- Forward deck gun -->
-          <rect x="218" y="50" width="22" height="13" rx="4" fill="#4D5762" stroke="#232930" stroke-width="2"/>
-          <line x1="240" y1="54" x2="266" y2="48" stroke="#232930" stroke-width="2.8" stroke-linecap="round"/>
-          <!-- Fast destroyer hull -->
-          <path d="M 10,63 L 266,63 L 295,56 L 274,91 L 20,91 L 12,77 Z"
-                fill="url(#${gid})" stroke="#242B32" stroke-width="3" stroke-linejoin="round"/>
-          <path d="M 18,85 L 277,85 L 274,91 L 20,91 Z" fill="#9E2A2B"/>
+          <line x1="154" y1="12" x2="154" y2="38" stroke="#313A44" stroke-width="2.4"/>
+          <line x1="143" y1="21" x2="165" y2="21" stroke="#4D5865" stroke-width="1.9"/>
+          <path d="M 72,63 L 84,45 L 128,45 L 138,31 L 182,31 L 195,63 Z"
+                fill="url(#${sgid})" stroke="#222931" stroke-width="2.2" stroke-linejoin="round"/>
+          <rect x="148" y="37" width="24" height="8" rx="1.5" fill="#121C26"/>
+          <path d="M 216,63 L 222,50 L 240,50 L 244,63 Z" fill="#525D68" stroke="#20262D" stroke-width="1.8"/>
+          <line x1="241" y1="54" x2="268" y2="47" stroke="#20262D" stroke-width="2.8" stroke-linecap="round"/>
+          <path d="M 10,63 L 266,63 L 295,55 L 274,91 L 20,91 L 12,77 Z"
+                fill="url(#${gid})" stroke="#1E252D" stroke-width="2.8" stroke-linejoin="round"/>
+          <line x1="16" y1="65" x2="288" y2="58" stroke="rgba(255, 255, 255, 0.4)" stroke-width="1.4"/>
+          ${renderPortholes(40, 244, 73, 22)}
+          <path d="M 18,84 L 277,84 L 274,91 L 20,91 Z" fill="url(#${wgid})"/>
           ${renderWaterline(12, 286, 92)}
         `;
 
       case 'patrol':
       default:
-        // 200 x 100 — Fast Stealth Patrol Boat
+        // 200 x 100 — Fast Photorealistic Stealth Patrol Craft
         return `
           <defs>
             <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#AEB8C2"/>
-              <stop offset="52%" stop-color="#7B8692"/>
-              <stop offset="100%" stop-color="#4A545E"/>
+              <stop offset="0%" stop-color="#C6D0DA"/>
+              <stop offset="28%" stop-color="#8A96A3"/>
+              <stop offset="72%" stop-color="#586370"/>
+              <stop offset="100%" stop-color="#353E48"/>
+            </linearGradient>
+            <linearGradient id="${wgid}" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="${team.hi}"/>
+              <stop offset="100%" stop-color="${team.dark}"/>
             </linearGradient>
           </defs>
-          <!-- Radar dome & compact stealth wheelhouse -->
-          <circle cx="96" cy="30" r="6.5" fill="#CBD5E1" stroke="#2B323A" stroke-width="1.8"/>
-          <path d="M 48,66 L 60,40 L 116,40 L 130,66 Z" fill="#5D6874" stroke="#262D35" stroke-width="2.3" stroke-linejoin="round"/>
-          <rect x="74" y="46" width="38" height="8" rx="2" fill="#18222C"/>
-          <!-- Bow rapid-fire autocannon -->
-          <rect x="142" y="54" width="16" height="12" rx="3" fill="#47515C" stroke="#232930" stroke-width="1.8"/>
-          <line x1="158" y1="58" x2="178" y2="53" stroke="#232930" stroke-width="2.6" stroke-linecap="round"/>
-          <!-- Dynamic planing hull -->
-          <path d="M 10,66 L 172,64 L 195,58 L 178,91 L 18,91 L 12,78 Z"
-                fill="url(#${gid})" stroke="#242B32" stroke-width="3" stroke-linejoin="round"/>
+          <circle cx="94" cy="29" r="6" fill="#E2E8F0" stroke="#2B323A" stroke-width="1.6"/>
+          <path d="M 46,66 L 59,39 L 116,39 L 131,66 Z" fill="#5D6976" stroke="#222931" stroke-width="2.2" stroke-linejoin="round"/>
+          <rect x="72" y="45" width="40" height="8" rx="2" fill="#101A24" stroke="#9AA5B1" stroke-width="1"/>
+          <path d="M 140,65 L 145,53 L 160,53 L 163,65 Z" fill="#4B5662" stroke="#20262D" stroke-width="1.7"/>
+          <line x1="160" y1="57" x2="180" y2="52" stroke="#20262D" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M 10,66 L 172,64 L 195,57 L 178,91 L 18,91 L 12,78 Z"
+                fill="url(#${gid})" stroke="#1E252D" stroke-width="2.8" stroke-linejoin="round"/>
+          <path d="M 16,84 L 181,84 L 178,91 L 18,91 Z" fill="url(#${wgid})"/>
           ${renderWaterline(10, 188, 92)}
         `;
     }
   }
 
-  function getSubmarineSideProfileMarkup(style, uid) {
-    // 300 x 120 — Pure side-profile Submarine / Jules Verne Nautilus (for firing strip & fleet bar)
+  function getSubmarineSideProfileMarkup(style, uid, team) {
+    // 300 x 120 — Sleek, realistically proportioned Submarine / Jules Verne Nautilus
     const gid = `sidesub-${uid}`;
+    const wgid = `sidesub-wl-${uid}`;
+
     if (style === 'classic') {
-      // Riveted copper 19th-Century Nautilus (NO SAIL)
       return `
         <defs>
           <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="#D89656"/>
-            <stop offset="52%" stop-color="#9A5B2A"/>
-            <stop offset="100%" stop-color="#4F2B12"/>
+            <stop offset="0%" stop-color="#E6A86A"/>
+            <stop offset="30%" stop-color="#B66E36"/>
+            <stop offset="72%" stop-color="#743E1A"/>
+            <stop offset="100%" stop-color="#3C1E0B"/>
           </linearGradient>
         </defs>
-        <!-- Brass periscope & riveted observation cupola (NO sail) -->
-        <line x1="164" y1="22" x2="164" y2="48" stroke="#C99642" stroke-width="4" stroke-linecap="round"/>
-        <line x1="164" y1="22" x2="176" y2="22" stroke="#C99642" stroke-width="3.6" stroke-linecap="round"/>
-        <path d="M 122,62 C 124,38 142,30 164,30 C 186,30 202,38 206,62 Z"
-              fill="#B88232" stroke="#361E0B" stroke-width="2.8"/>
-        <circle cx="170" cy="46" r="9.5" fill="#6EC8E8" stroke="#2D1B0A" stroke-width="2.2"/>
-        <circle cx="167" cy="43" r="3" fill="#E0F7FF"/>
-        <!-- Stern brass propeller -->
-        <line x1="16" y1="62" x2="16" y2="96" stroke="#C99642" stroke-width="5" stroke-linecap="round"/>
-        <!-- Serrated bronze ram prow -->
-        <path d="M 264,72 L 296,79 L 264,86 Z" fill="#C99642" stroke="#361E0B" stroke-width="2.2"/>
-        <!-- Riveted copper pressure hull -->
-        <path d="M 22,79 C 26,59 64,54 114,54 L 222,54 C 258,54 282,66 286,79 C 282,92 258,102 222,102 L 114,102 C 64,102 26,97 22,79 Z"
-              fill="url(#${gid})" stroke="#261307" stroke-width="3.4"/>
-        <g stroke="#3B200E" stroke-width="2">
-          <line x1="88" y1="57" x2="88" y2="100"/><line x1="146" y1="56" x2="146" y2="101"/>
-          <line x1="208" y1="56" x2="208" y2="101"/>
+        <!-- Slender brass periscope rising cleanly from low riveted cupola (NO sail!) -->
+        <line x1="156" y1="12" x2="156" y2="48" stroke="#D9A84E" stroke-width="3.4" stroke-linecap="round"/>
+        <line x1="156" y1="12" x2="167" y2="12" stroke="#D9A84E" stroke-width="3.4" stroke-linecap="round"/>
+        <circle cx="167" cy="12" r="2.2" fill="#7DD3FC"/>
+        <path d="M 134,64 C 136,46 146,42 158,42 C 170,42 180,46 182,64 Z"
+              fill="#B88232" stroke="#361E0B" stroke-width="2.4"/>
+        <circle cx="162" cy="53" r="6.2" fill="#6EC8E8" stroke="#2D1B0A" stroke-width="1.8"/>
+        <circle cx="160" cy="51" r="2" fill="#E0F7FF"/>
+        <!-- Stern brass propeller & ram prow -->
+        <line x1="14" y1="64" x2="14" y2="96" stroke="#C99642" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M 264,73 L 296,80 L 264,87 Z" fill="#C99642" stroke="#361E0B" stroke-width="2"/>
+        <!-- Sleek riveted copper pressure hull -->
+        <path d="M 20,80 C 24,62 62,57 114,57 L 222,57 C 258,57 282,68 286,80 C 282,93 258,102 222,102 L 114,102 C 62,102 24,97 20,80 Z"
+              fill="url(#${gid})" stroke="#241206" stroke-width="3"/>
+        <line x1="62" y1="65" x2="254" y2="65" stroke="rgba(255, 232, 196, 0.45)" stroke-width="2"/>
+        <path d="M 48,96 L 262,96 L 254,102 L 56,102 Z" fill="${team.base}" opacity="0.88"/>
+        <g stroke="#3B200E" stroke-width="1.8">
+          <line x1="88" y1="59" x2="88" y2="100"/><line x1="148" y1="58" x2="148" y2="101"/><line x1="208" y1="58" x2="208" y2="101"/>
         </g>
-        <rect x="98" y="72" width="38" height="7" rx="3" fill="#4E8A7E" stroke="#274740" stroke-width="1.2"/>
-        ${renderWaterline(14, 290, 102)}
+        ${renderWaterline(14, 290, 103)}
       `;
     }
 
-    // Modern Ballistic Submarine Side-Profile
+    // Modern Ballistic Submarine — low sleek conning sail + tall slender periscope!
     return `
       <defs>
         <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#768390"/>
-          <stop offset="48%" stop-color="#4A5561"/>
-          <stop offset="100%" stop-color="#222931"/>
+          <stop offset="0%" stop-color="#8A98A6"/>
+          <stop offset="22%" stop-color="#586572"/>
+          <stop offset="68%" stop-color="#2E3741"/>
+          <stop offset="100%" stop-color="#171D24"/>
+        </linearGradient>
+        <linearGradient id="${wgid}" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="${team.hi}"/>
+          <stop offset="100%" stop-color="${team.dark}"/>
         </linearGradient>
       </defs>
-      <!-- Periscope & radar masts -->
-      <line x1="162" y1="14" x2="162" y2="42" stroke="#9AA6B2" stroke-width="2.6"/>
-      <line x1="174" y1="22" x2="174" y2="42" stroke="#64717E" stroke-width="2.2"/>
-      <!-- Sleek conning sail with fairwater dive planes -->
-      <path d="M 134,64 L 142,30 L 188,30 L 196,64 Z" fill="#3E4852" stroke="#191F26" stroke-width="2.6" stroke-linejoin="round"/>
-      <rect x="152" y="42" width="28" height="6" rx="2" fill="#8C98A4"/>
-      <!-- Stern tail fin & rudder -->
-      <polygon points="24,78 36,42 52,42 46,78" fill="#3E4852" stroke="#191F26" stroke-width="2.2"/>
-      <!-- Streamlined ballistic pressure hull -->
-      <path d="M 14,78 C 22,60 66,56 122,56 L 238,56 C 274,56 292,66 294,78 C 292,92 272,102 238,102 L 122,102 C 66,102 22,96 14,78 Z"
-            fill="url(#${gid})" stroke="#171D24" stroke-width="3.4"/>
-      <line x1="68" y1="74" x2="262" y2="74" stroke="rgba(215, 230, 245, 0.3)" stroke-width="2.5"/>
-      <!-- VLS missile hatch seam -->
-      <rect x="82" y="57" width="44" height="6" rx="2" fill="#2B333C"/>
-      ${renderWaterline(14, 290, 102)}
+      <!-- Slender periscope & radar mast -->
+      <line x1="158" y1="10" x2="158" y2="42" stroke="#CBD5E1" stroke-width="2.6" stroke-linecap="round"/>
+      <line x1="158" y1="10" x2="168" y2="10" stroke="#E2E8F0" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="168" cy="10" r="1.8" fill="#7DD3FC"/>
+      <line x1="168" y1="20" x2="168" y2="42" stroke="#64748B" stroke-width="2"/>
+      <!-- Compact, realistically proportioned hydro-sail -->
+      <path d="M 142,64 L 147,38 L 178,38 L 184,64 Z" fill="#3B4550" stroke="#151B22" stroke-width="2.2" stroke-linejoin="round"/>
+      <rect x="150" y="48" width="26" height="4.5" rx="1.8" fill="#8C9AA8"/>
+      <!-- Stern vertical stabilizer fin -->
+      <polygon points="22,80 34,47 48,47 42,80" fill="#38424C" stroke="#151B22" stroke-width="2"/>
+      <!-- Long hydrodynamic teardrop pressure hull -->
+      <path d="M 12,80 C 20,63 64,58 122,58 L 238,58 C 274,58 292,68 294,80 C 292,93 272,102 238,102 L 122,102 C 64,102 20,96 12,80 Z"
+            fill="url(#${gid})" stroke="#13181E" stroke-width="3"/>
+      <line x1="58" y1="67" x2="266" y2="67" stroke="rgba(226, 238, 250, 0.42)" stroke-width="2"/>
+      <path d="M 48,96 L 266,96 L 258,102 L 56,102 Z" fill="url(#${wgid})" opacity="0.88"/>
+      ${renderWaterline(14, 290, 103)}
     `;
   }
 
-  function getCorvetteSideProfileMarkup(style, uid) {
-    // 300 x 200 — True L-4 Side-Profile! (0,0) = towering stern bridge/castle, (1,0)-(1,2) = 3-cell hull!
+  function getCorvetteSideProfileMarkup(style, uid, team) {
+    // 300 x 200 — Photorealistic L-4 Galleon / Stealth Assault Corvette
     const gid = `sidecor-${uid}`;
+    const sgid = `sidecor-sup-${uid}`;
+    const wgid = `sidecor-wl-${uid}`;
+
     if (style === 'classic') {
-      // High-sterned 19th-Century War Galleon — the L-corner (0,0) IS the towering stern castle & mizzen mast!
       return `
         <defs>
           <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="#8F512A"/>
-            <stop offset="52%" stop-color="#623217"/>
-            <stop offset="100%" stop-color="#361A0A"/>
+            <stop offset="0%" stop-color="#A66238"/>
+            <stop offset="48%" stop-color="#683619"/>
+            <stop offset="100%" stop-color="#311608"/>
+          </linearGradient>
+          <linearGradient id="${wgid}" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="${team.hi}"/>
+            <stop offset="100%" stop-color="${team.dark}"/>
           </linearGradient>
         </defs>
-        <!-- Towering stern mast & lateen sail occupying upper-left (0,0) -->
-        ${renderClassicMast(52, 86, 76, 62, uid, 1, true)}
-        <!-- High gilded stern poop-deck castle rising cleanly into (0,0) -->
-        <path d="M 10,64 L 92,82 L 96,138 L 16,138 Z"
-              fill="url(#${gid})" stroke="#200F05" stroke-width="3.4" stroke-linejoin="round"/>
-        <rect x="18" y="76" width="62" height="16" rx="2" fill="#8E2420" stroke="#F0C764" stroke-width="2"/>
-        <circle cx="15" cy="68" r="5" fill="#FDE047" stroke="#8F5E12" stroke-width="1.5"/>
-        <!-- Main forward mast & jib along (1,1)-(1,2) -->
-        ${renderClassicMast(186, 134, 62, 60, uid, 2, false)}
-        <line x1="242" y1="138" x2="294" y2="112" stroke="#3B200E" stroke-width="4" stroke-linecap="round"/>
-        <path d="M 192,84 Q 252,106 288,116 L 244,132 Z" fill="#F6EEDB" stroke="#8C7450" stroke-width="1.5"/>
-        <!-- Main 3-cell galleon hull across row 1 (1,0)-(1,2) -->
+        ${renderClassicMast(52, 84, 74, 62, uid, 1, team, true)}
+        <path d="M 10,62 L 92,80 L 96,136 L 16,136 Z"
+              fill="url(#${gid})" stroke="#1E0E05" stroke-width="3.2" stroke-linejoin="round"/>
+        <rect x="18" y="75" width="62" height="15" rx="2" fill="${team.base}" stroke="#F0C764" stroke-width="1.8"/>
+        <circle cx="15" cy="66" r="4.8" fill="#FDE047" stroke="#8F5E12" stroke-width="1.4"/>
+        ${renderClassicMast(186, 132, 62, 60, uid, 2, team, false)}
+        <line x1="242" y1="136" x2="294" y2="110" stroke="#3B200E" stroke-width="3.8" stroke-linecap="round"/>
+        <path d="M 192,82 Q 252,104 288,114 L 244,130 Z" fill="#FCF6E6" stroke="#8C7450" stroke-width="1.4"/>
         <path d="M 12,126 L 244,130 C 272,130 284,144 288,158 L 266,184 L 26,184 L 12,158 Z"
-              fill="url(#${gid})" stroke="#1E0E06" stroke-width="3.6" stroke-linejoin="round"/>
-        <line x1="36" y1="154" x2="262" y2="155" stroke="#F4D587" stroke-width="5.5"/>
-        <line x1="40" y1="154" x2="260" y2="155" stroke="#1E1208" stroke-width="4.5" stroke-dasharray="9 9"/>
-        <path d="M 24,174 L 270,174 L 266,184 L 26,184 Z" fill="#8C2D22"/>
+              fill="url(#${gid})" stroke="#1E0E06" stroke-width="3.2" stroke-linejoin="round"/>
+        <line x1="36" y1="154" x2="262" y2="155" stroke="#F4D587" stroke-width="5"/>
+        <line x1="40" y1="154" x2="260" y2="155" stroke="#1C1007" stroke-width="4.2" stroke-dasharray="9 9"/>
+        <path d="M 24,173 L 270,173 L 266,184 L 26,184 Z" fill="url(#${wgid})"/>
         ${renderWaterline(12, 288, 185)}
       `;
     }
 
-    // Modern L-4 Assault Corvette — (0,0) IS the tall rear stealth command/radar/hangar tower above (1,0)-(1,2) hull!
     return `
       <defs>
         <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#A3AEB8"/>
-          <stop offset="50%" stop-color="#737F8B"/>
-          <stop offset="100%" stop-color="#414B55"/>
+          <stop offset="0%" stop-color="#BEC9D4"/>
+          <stop offset="22%" stop-color="#8793A0"/>
+          <stop offset="68%" stop-color="#55606C"/>
+          <stop offset="100%" stop-color="#333C46"/>
+        </linearGradient>
+        <linearGradient id="${sgid}" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#A6B2BE"/>
+          <stop offset="58%" stop-color="#606C78"/>
+          <stop offset="100%" stop-color="#3A434D"/>
+        </linearGradient>
+        <linearGradient id="${wgid}" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="${team.hi}"/>
+          <stop offset="100%" stop-color="${team.dark}"/>
         </linearGradient>
       </defs>
-      <!-- Tall faceted stealth radar mast & rear command/hangar tower occupying (0,0) -->
-      <line x1="50" y1="10" x2="50" y2="38" stroke="#363E47" stroke-width="3.2"/>
-      <line x1="34" y1="22" x2="66" y2="22" stroke="#4D5762" stroke-width="2.6"/>
-      <circle cx="50" cy="14" r="5" fill="#CBD5E1" stroke="#283038" stroke-width="1.6"/>
+      <line x1="50" y1="10" x2="50" y2="38" stroke="#313A44" stroke-width="3"/>
+      <line x1="34" y1="22" x2="66" y2="22" stroke="#4D5865" stroke-width="2.4"/>
+      <circle cx="50" cy="14" r="5" fill="#E2E8F0" stroke="#283038" stroke-width="1.5"/>
       <path d="M 14,132 L 22,36 L 78,36 L 94,76 L 96,132 Z"
-            fill="#5F6B77" stroke="#252C34" stroke-width="3.4" stroke-linejoin="round"/>
-      <rect x="30" y="48" width="44" height="11" rx="2" fill="#18222C" stroke="#9AA5B1" stroke-width="1.2"/>
-      <rect x="26" y="76" width="50" height="36" rx="3" fill="#2A333D" stroke="#8592A0" stroke-width="1.5"/>
-      <!-- Angled anti-ship missile canisters at midship (1,1) -->
-      <g stroke="#222830" stroke-width="2">
-        <line x1="126" y1="130" x2="156" y2="104" stroke="#4E5863" stroke-width="8" stroke-linecap="round"/>
-        <line x1="146" y1="130" x2="176" y2="104" stroke="#64707C" stroke-width="8" stroke-linecap="round"/>
+            fill="url(#${sgid})" stroke="#222931" stroke-width="3" stroke-linejoin="round"/>
+      <rect x="30" y="48" width="44" height="10" rx="2" fill="#101A24" stroke="#9AA5B1" stroke-width="1.2"/>
+      <rect x="26" y="76" width="50" height="36" rx="3" fill="#232B34" stroke="#8592A0" stroke-width="1.4"/>
+      <g stroke="#20262D" stroke-width="2">
+        <line x1="126" y1="130" x2="156" y2="104" stroke="#515C68" stroke-width="8" stroke-linecap="round"/>
+        <line x1="146" y1="130" x2="176" y2="104" stroke="#6C7885" stroke-width="8" stroke-linecap="round"/>
       </g>
-      <!-- Forward rapid-fire stealth turret at (1,2) -->
-      <path d="M 206,132 L 214,114 L 242,114 L 248,132 Z" fill="#4E5863" stroke="#232930" stroke-width="2.2"/>
-      <line x1="244" y1="121" x2="278" y2="112" stroke="#232930" stroke-width="3.4" stroke-linecap="round"/>
-      <!-- Sleek 3-cell tumblehome stealth hull across (1,0)-(1,2) -->
+      <path d="M 206,132 L 214,114 L 242,114 L 248,132 Z" fill="#525D68" stroke="#20262D" stroke-width="2"/>
+      <line x1="244" y1="121" x2="278" y2="112" stroke="#20262D" stroke-width="3.2" stroke-linecap="round"/>
       <path d="M 10,130 L 266,130 L 296,120 L 274,184 L 20,184 L 10,160 Z"
-            fill="url(#${gid})" stroke="#222931" stroke-width="3.6" stroke-linejoin="round"/>
-      <path d="M 18,174 L 278,174 L 274,184 L 20,184 Z" fill="#9E2A2B"/>
+            fill="url(#${gid})" stroke="#1E252D" stroke-width="3.2" stroke-linejoin="round"/>
+      <line x1="16" y1="132" x2="288" y2="124" stroke="rgba(255, 255, 255, 0.4)" stroke-width="1.5"/>
+      <path d="M 18,173 L 278,173 L 274,184 L 20,184 Z" fill="url(#${wgid})"/>
       ${renderWaterline(12, 288, 185)}
     `;
   }
 
   /* ========================================================================
      2. 3/4 ELEVATED VERTICAL & NON-LINEAR ROTATION RENDERERS (OPTION A)
-        Ensures NO ship ever looks nose-diving or upside-down on the 20x20 grid!
      ======================================================================== */
 
-  function getVerticalCarrierMarkup(style, uid) {
-    // 200 x 500 — Elevated 3/4 bow-to-stern Carrier / Grand Flagship (never nose-diving!)
+  function getVerticalCarrierMarkup(style, uid, team) {
     const gid = `vcar-${uid}`;
     if (style === 'classic') {
       return `
         <defs>
           <linearGradient id="${gid}" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="#331A0A"/>
+            <stop offset="0%" stop-color="#2D1608"/>
             <stop offset="45%" stop-color="#6B3D1E"/>
-            <stop offset="100%" stop-color="#8A522B"/>
+            <stop offset="100%" stop-color="#9A6238"/>
           </linearGradient>
         </defs>
-        <!-- Foam wake & elevated 3/4 side-wall wooden hull heading North -->
         <path d="M 100,8 C 148,26 180,68 184,126 L 184,436 L 170,488 L 30,488 L 16,436 L 16,126 C 20,68 52,26 100,8 Z"
-              fill="url(#${gid})" stroke="#1E0F05" stroke-width="4"/>
-        <!-- Planked upper deck offset slightly left to reveal 3/4 starboard side freeboard -->
+              fill="url(#${gid})" stroke="#1B0D04" stroke-width="3.8"/>
+        <path d="M 172,110 L 183,128 L 183,436 L 170,486 L 162,474 L 172,430 Z" fill="${team.base}" opacity="0.85"/>
         <path d="M 96,24 C 134,40 162,76 166,126 L 166,426 L 154,474 L 38,474 L 26,426 L 26,126 C 30,76 58,40 96,24 Z"
-              fill="#C0905A" stroke="#7A4E28" stroke-width="2"/>
-        <!-- Gilded aft stern castle -->
-        <rect x="34" y="422" width="124" height="54" rx="5" fill="#5D3518" stroke="#ECC05B" stroke-width="3"/>
-        <circle cx="48" cy="472" r="5" fill="#FDE047"/><circle cx="96" cy="476" r="5.5" fill="#FDE047"/><circle cx="144" cy="472" r="5" fill="#FDE047"/>
-        <!-- Three upright billowing square sails seen from 3/4 rear elevation -->
+              fill="#C49460" stroke="#7A4E28" stroke-width="2"/>
+        <rect x="34" y="422" width="124" height="54" rx="5" fill="#5D3518" stroke="#ECC05B" stroke-width="2.8"/>
+        <rect x="42" y="432" width="108" height="14" rx="2" fill="${team.base}" stroke="#F2CA6B" stroke-width="1.2"/>
         ${[138, 256, 368]
           .map(
-            (y, i) => `
+            (y) => `
           <line x1="22" y1="${y}" x2="178" y2="${y}" stroke="#381E0B" stroke-width="4.5" stroke-linecap="round"/>
           <path d="M 28,${y} Q 100,${y - 48} 172,${y} Q 100,${y - 14} 28,${y} Z"
-                fill="#F7F0DF" stroke="#8C7450" stroke-width="2.2"/>
+                fill="#FAF3E3" stroke="#8C7450" stroke-width="2"/>
           <circle cx="100" cy="${y}" r="5.5" fill="#59351A" stroke="#2B170A" stroke-width="1.8"/>
-          ${i === 1 ? '<path d="M 88,236 L 112,236 M 100,224 L 100,248" stroke="#B91C1C" stroke-width="4.5" stroke-linecap="round"/>' : ''}
         `
           )
           .join('')}
       `;
     }
 
-    // Modern 200 x 500 — 3/4 Elevated Supercarrier heading North (angled flight deck + tall raised starboard island)
     return `
       <defs>
         <linearGradient id="${gid}" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stop-color="#4A535D"/>
-          <stop offset="55%" stop-color="#76818C"/>
-          <stop offset="100%" stop-color="#9CA7B3"/>
+          <stop offset="0%" stop-color="#3E4752"/>
+          <stop offset="52%" stop-color="#76818C"/>
+          <stop offset="100%" stop-color="#B0BBC6"/>
         </linearGradient>
       </defs>
-      <!-- Hull with visible 3/4 side wall along starboard edge -->
       <path d="M 40,10 L 164,10 L 188,60 L 188,444 L 162,490 L 36,490 L 14,444 L 14,60 Z"
-            fill="url(#${gid})" stroke="#262D35" stroke-width="4" stroke-linejoin="round"/>
-      <!-- Elevated asphalt flight deck -->
+            fill="url(#${gid})" stroke="#222931" stroke-width="3.8" stroke-linejoin="round"/>
+      <path d="M 176,62 L 187,64 L 187,444 L 162,489 L 154,478 L 176,436 Z" fill="${team.base}" opacity="0.82"/>
       <path d="M 44,18 L 154,18 L 174,64 L 174,436 L 152,478 L 42,478 L 22,436 L 22,64 Z"
-            fill="#5D6772" stroke="#9EA8B3" stroke-width="2"/>
-      <!-- Angled landing strip & catapult lines -->
-      <line x1="68" y1="30" x2="68" y2="230" stroke="#D8E0E8" stroke-width="3" stroke-dasharray="16 10" opacity="0.72"/>
-      <line x1="128" y1="30" x2="128" y2="230" stroke="#D8E0E8" stroke-width="3" stroke-dasharray="16 10" opacity="0.72"/>
-      <line x1="146" y1="458" x2="46" y2="142" stroke="#F4D03F" stroke-width="3.2" stroke-dasharray="18 14" opacity="0.88"/>
-      <!-- Tall 3/4 raised starboard island casting shadow onto deck -->
-      <rect x="132" y="198" width="44" height="106" rx="6" fill="rgba(12, 18, 26, 0.35)"/>
-      <rect x="142" y="186" width="38" height="104" rx="6" fill="#46505A" stroke="#1E242B" stroke-width="2.6"/>
-      <rect x="148" y="206" width="22" height="34" rx="3" fill="#232A32"/>
-      <circle cx="161" cy="264" r="8" fill="#A8B3BE" stroke="#1E242B" stroke-width="2"/>
+            fill="#57616C" stroke="#9EA8B3" stroke-width="1.8"/>
+      <line x1="68" y1="30" x2="68" y2="230" stroke="#D8E0E8" stroke-width="2.8" stroke-dasharray="16 10" opacity="0.72"/>
+      <line x1="128" y1="30" x2="128" y2="230" stroke="#D8E0E8" stroke-width="2.8" stroke-dasharray="16 10" opacity="0.72"/>
+      <line x1="146" y1="458" x2="46" y2="142" stroke="#F4D03F" stroke-width="3" stroke-dasharray="18 14" opacity="0.88"/>
+      <rect x="132" y="198" width="44" height="106" rx="6" fill="rgba(10, 16, 24, 0.38)"/>
+      <rect x="142" y="186" width="38" height="104" rx="6" fill="#46505A" stroke="#1E242B" stroke-width="2.4"/>
+      <rect x="148" y="206" width="22" height="34" rx="3" fill="#18222C"/>
+      <circle cx="161" cy="264" r="8" fill="#B6C2CE" stroke="#1E242B" stroke-width="1.8"/>
     `;
   }
 
-  function getVerticalLinearMarkup(shipId, length, style, uid) {
-    // 100 x (length*100) — Upright 3/4 elevated bow-north warship (never sideways/nose-down!)
+  function getVerticalLinearMarkup(shipId, length, style, uid, team) {
     const h = length * 100;
     const gid = `vlin-${shipId}-${uid}`;
 
     if (style === 'classic') {
       const mastYs =
-        length === 5
-          ? [135, 250, 365]
-          : length === 4
-            ? [130, 235, 320]
-            : length === 3
-              ? [115, 210]
-              : [95, 145];
+        length === 5 ? [135, 250, 365] : length === 4 ? [130, 235, 320] : length === 3 ? [115, 210] : [95, 145];
       return `
         <defs>
           <linearGradient id="${gid}" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stop-color="#351A0A"/>
             <stop offset="48%" stop-color="#6E4122"/>
-            <stop offset="100%" stop-color="#8C5832"/>
+            <stop offset="100%" stop-color="#9A6238"/>
           </linearGradient>
         </defs>
-        <line x1="50" y1="6" x2="50" y2="48" stroke="#3B200E" stroke-width="4.2" stroke-linecap="round"/>
+        <line x1="50" y1="6" x2="50" y2="48" stroke="#3B200E" stroke-width="4" stroke-linecap="round"/>
         <path d="M 50,16 C 72,30 85,62 86,102 L 86,${h - 46} L 78,${h - 8} L 22,${h - 8} L 14,${h - 46} L 14,102 C 15,62 28,30 50,16 Z"
-              fill="url(#${gid})" stroke="#1E0F05" stroke-width="3.4"/>
+              fill="url(#${gid})" stroke="#1E0F05" stroke-width="3.2"/>
+        <path d="M 76,94 L 85,102 L 85,${h - 46} L 77,${h - 9} L 70,${h - 18} L 76,${h - 48} Z" fill="${team.base}" opacity="0.82"/>
         <path d="M 48,28 C 64,40 74,66 75,102 L 75,${h - 48} L 68,${h - 18} L 28,${h - 18} L 22,${h - 48} L 22,102 C 23,66 34,40 48,28 Z"
-              fill="#C49460" stroke="#734A26" stroke-width="1.5"/>
+              fill="#C89864" stroke="#734A26" stroke-width="1.5"/>
         <rect x="24" y="${h - 48}" width="48" height="34" rx="4" fill="#5D3518" stroke="#E8BA54" stroke-width="2"/>
         ${mastYs
           .map(
             (my, idx) => `
-          <line x1="12" y1="${my}" x2="88" y2="${my}" stroke="#3B2210" stroke-width="3.6" stroke-linecap="round"/>
+          <line x1="12" y1="${my}" x2="88" y2="${my}" stroke="#3B2210" stroke-width="3.5" stroke-linecap="round"/>
           <path d="M 16,${my} Q 50,${my - (length === 2 ? 26 : 36)} 84,${my} Q 50,${my - 10} 16,${my} Z"
-                fill="${idx % 2 === 0 ? '#FAF3E3' : '#F2E7CF'}" stroke="#8C7450" stroke-width="1.8"/>
-          <circle cx="50" cy="${my}" r="4.2" fill="#59351A" stroke="#2B170A" stroke-width="1.5"/>
+                fill="${idx % 2 === 0 ? '#FCF6E6' : '#F2E7CF'}" stroke="#8C7450" stroke-width="1.7"/>
+          <circle cx="50" cy="${my}" r="4.2" fill="#59351A" stroke="#2B170A" stroke-width="1.4"/>
         `
           )
           .join('')}
       `;
     }
 
-    // Modern 3/4 Elevated Vertical Warship heading North
     return `
       <defs>
         <linearGradient id="${gid}" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stop-color="#48515B"/>
-          <stop offset="52%" stop-color="#7C8793"/>
-          <stop offset="100%" stop-color="#A6B1BC"/>
+          <stop offset="0%" stop-color="#3E4752"/>
+          <stop offset="50%" stop-color="#7D8894"/>
+          <stop offset="100%" stop-color="#B6C1CC"/>
         </linearGradient>
       </defs>
-      <!-- Sleek warship hull with visible 3/4 starboard wall -->
       <path d="M 50,6 L 74,38 L 86,86 L 86,${h - 42} L 74,${h - 8} L 26,${h - 8} L 14,${h - 42} L 14,86 L 26,38 Z"
-            fill="url(#${gid})" stroke="#272E36" stroke-width="3.4" stroke-linejoin="round"/>
+            fill="url(#${gid})" stroke="#222931" stroke-width="3.2" stroke-linejoin="round"/>
+      <path d="M 76,84 L 85,86 L 85,${h - 42} L 74,${h - 9} L 68,${h - 18} L 76,${h - 44} Z" fill="${team.base}" opacity="0.82"/>
       <path d="M 48,18 L 66,44 L 74,88 L 74,${h - 44} L 66,${h - 18} L 30,${h - 18} L 22,${h - 44} L 22,88 L 30,44 Z"
             fill="#88939E" stroke="#535D67" stroke-width="1.5"/>
-      <!-- Elevated 3/4 bridge superstructure + shadow -->
-      <rect x="26" y="${Math.round(h * 0.34)}" width="46" height="${Math.round(h * 0.28)}" rx="7" fill="rgba(12, 18, 26, 0.32)"/>
-      <rect x="30" y="${Math.round(h * 0.32)}" width="42" height="${Math.round(h * 0.26)}" rx="6" fill="#545F6A" stroke="#242B32" stroke-width="2.2"/>
-      <rect x="37" y="${Math.round(h * 0.37)}" width="26" height="${Math.round(h * 0.14)}" rx="3" fill="#353E47"/>
-      <!-- Forward bow turret pointing North -->
-      <circle cx="50" cy="${Math.round(h * 0.18)}" r="11" fill="#46505A" stroke="#20262D" stroke-width="2"/>
-      <line x1="47" y1="${Math.round(h * 0.18)}" x2="47" y2="${Math.round(h * 0.18) - 24}" stroke="#1E242B" stroke-width="3.2" stroke-linecap="round"/>
-      <line x1="53" y1="${Math.round(h * 0.18)}" x2="53" y2="${Math.round(h * 0.18) - 24}" stroke="#1E242B" stroke-width="3.2" stroke-linecap="round"/>
+      <rect x="26" y="${Math.round(h * 0.34)}" width="46" height="${Math.round(h * 0.28)}" rx="7" fill="rgba(10, 16, 24, 0.34)"/>
+      <rect x="30" y="${Math.round(h * 0.32)}" width="42" height="${Math.round(h * 0.26)}" rx="6" fill="#545F6A" stroke="#222931" stroke-width="2"/>
+      <rect x="37" y="${Math.round(h * 0.37)}" width="26" height="${Math.round(h * 0.14)}" rx="3" fill="#1A2430"/>
+      <circle cx="50" cy="${Math.round(h * 0.18)}" r="10.5" fill="#46505A" stroke="#1E242B" stroke-width="1.9"/>
+      <line x1="47" y1="${Math.round(h * 0.18)}" x2="47" y2="${Math.round(h * 0.18) - 23}" stroke="#1E242B" stroke-width="3" stroke-linecap="round"/>
+      <line x1="53" y1="${Math.round(h * 0.18)}" x2="53" y2="${Math.round(h * 0.18) - 23}" stroke="#1E242B" stroke-width="3" stroke-linecap="round"/>
       ${
         length >= 4
-          ? `<circle cx="50" cy="${Math.round(h * 0.8)}" r="11" fill="#46505A" stroke="#20262D" stroke-width="2"/>
-             <line x1="50" y1="${Math.round(h * 0.8)}" x2="50" y2="${Math.round(h * 0.8) + 22}" stroke="#1E242B" stroke-width="3.4" stroke-linecap="round"/>`
+          ? `<circle cx="50" cy="${Math.round(h * 0.8)}" r="10.5" fill="#46505A" stroke="#1E242B" stroke-width="1.9"/>
+             <line x1="50" y1="${Math.round(h * 0.8)}" x2="50" y2="${Math.round(h * 0.8) + 21}" stroke="#1E242B" stroke-width="3.2" stroke-linecap="round"/>`
           : ''
       }
     `;
   }
 
-  function getBoardSubmarineTMarkup(rot, style, uid) {
-    // 300 x 300 — Option A rotation-aware T-5 Submarine / Nautilus!
-    // In '180' (inverted-T: base row 2, tower rows 0..1), render a dramatic UPRIGHT side-profile
-    // submarine with its tall conning tower / periscope mast rising cleanly through (1,1)-(0,1)!
-    // In '0', '90', '270', render sleek 3/4 elevated pressure hull + diving hydrofoil wings!
+  function getBoardSubmarineTMarkup(rot, style, uid, team) {
+    // 300 x 300 — Sleek, realistically proportioned Submarine / Nautilus!
+    // In '180' (offsets (0,1), (1,1), (2,0)-(2,2)):
+    //   - Sleek hull along row 2
+    //   - Compact proportional conning sail in the LOWER half of (1,1)
+    //   - ONLY the slender metallic periscope & radar/snorkel mast extrude cleanly into the edge square (0,1)!
     const gid = `bsub-${uid}`;
+    const wgid = `bsub-wl-${uid}`;
 
     if (rot === '180') {
-      // Offsets: (0,1), (1,1), (2,0), (2,1), (2,2) — LITERALLY a side-view submarine with tall tower!
       if (style === 'classic') {
         return `
           <defs>
             <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#D89656"/>
-              <stop offset="52%" stop-color="#9A5B2A"/>
-              <stop offset="100%" stop-color="#4F2B12"/>
+              <stop offset="0%" stop-color="#E6A86A"/>
+              <stop offset="32%" stop-color="#B66E36"/>
+              <stop offset="74%" stop-color="#743E1A"/>
+              <stop offset="100%" stop-color="#3C1E0B"/>
             </linearGradient>
           </defs>
-          <!-- Tall brass snorkel, periscope & observation spire occupying (0,1) & (1,1) (NO sail!) -->
-          <line x1="150" y1="14" x2="150" y2="108" stroke="#C99642" stroke-width="9" stroke-linecap="round"/>
-          <path d="M 134,26 L 176,26 L 176,42 L 134,42 Z" fill="#B88232" stroke="#361E0B" stroke-width="2.6"/>
-          <circle cx="164" cy="34" r="6" fill="#6EC8E8" stroke="#261307" stroke-width="1.8"/>
-          <path d="M 116,226 L 122,112 C 126,96 174,96 178,112 L 184,226 Z"
-                fill="url(#${gid})" stroke="#261307" stroke-width="3.8"/>
-          <circle cx="150" cy="146" r="18" fill="#6EC8E8" stroke="#2D1B0A" stroke-width="3"/>
-          <circle cx="145" cy="140" r="5" fill="#E0F7FF"/>
-          <!-- Main horizontal copper Nautilus hull across row 2 (2,0)-(2,2) -->
-          <line x1="12" y1="230" x2="12" y2="274" stroke="#C99642" stroke-width="5.5" stroke-linecap="round"/>
-          <path d="M 262,242 L 296,252 L 262,262 Z" fill="#C99642" stroke="#361E0B" stroke-width="2.4"/>
-          <path d="M 18,252 C 22,226 62,218 110,218 L 222,218 C 258,218 282,232 286,252 C 282,272 258,284 222,284 L 110,284 C 62,284 22,276 18,252 Z"
-                fill="url(#${gid})" stroke="#261307" stroke-width="4"/>
-          <rect x="64" y="244" width="46" height="10" rx="4" fill="#4E8A7E" stroke="#274740" stroke-width="1.5"/>
-          <rect x="190" y="244" width="46" height="10" rx="4" fill="#4E8A7E" stroke="#274740" stroke-width="1.5"/>
+          <!-- Slender tall brass periscope & snorkel tube extruding cleanly into edge square (0,1) -->
+          <line x1="150" y1="24" x2="150" y2="176" stroke="#D9A84E" stroke-width="7.5" stroke-linecap="round"/>
+          <line x1="150" y1="24" x2="172" y2="24" stroke="#D9A84E" stroke-width="7.5" stroke-linecap="round"/>
+          <circle cx="172" cy="24" r="5" fill="#7DD3FC" stroke="#2D1B0A" stroke-width="1.8"/>
+          <line x1="164" y1="88" x2="164" y2="178" stroke="#8C5928" stroke-width="4" stroke-linecap="round"/>
+          <!-- Compact, proportional riveted brass cupola at base of (1,1) (NO sail!) -->
+          <path d="M 124,226 C 126,184 138,172 152,172 C 166,172 178,184 180,226 Z"
+                fill="#B88232" stroke="#2E1808" stroke-width="3.2"/>
+          <circle cx="156" cy="198" r="11" fill="#6EC8E8" stroke="#2D1B0A" stroke-width="2.4"/>
+          <circle cx="153" cy="195" r="3.4" fill="#E0F7FF"/>
+          <!-- Main riveted copper Nautilus pressure hull across (2,0)-(2,2) -->
+          <line x1="12" y1="234" x2="12" y2="274" stroke="#C99642" stroke-width="5" stroke-linecap="round"/>
+          <path d="M 264,245 L 296,254 L 264,263 Z" fill="#C99642" stroke="#361E0B" stroke-width="2.2"/>
+          <path d="M 18,254 C 22,230 62,222 110,222 L 222,222 C 258,222 282,234 286,254 C 282,272 258,284 222,284 L 110,284 C 62,284 22,276 18,254 Z"
+                fill="url(#${gid})" stroke="#241206" stroke-width="3.6"/>
+          <line x1="60" y1="232" x2="252" y2="232" stroke="rgba(255, 232, 196, 0.45)" stroke-width="2.5"/>
+          <path d="M 48,276 L 260,276 L 252,284 L 56,284 Z" fill="${team.base}" opacity="0.88"/>
           ${renderWaterline(14, 288, 286)}
         `;
       }
-      // Modern upright side-profile Ballistic Sub with tall conning sail + periscope/radar mast!
+
+      // Modern Sleek Ballistic Submarine: compact low conning sail + slender periscope extruding into (0,1)!
       return `
         <defs>
           <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="#768390"/>
-            <stop offset="50%" stop-color="#4A5561"/>
-            <stop offset="100%" stop-color="#222931"/>
+            <stop offset="0%" stop-color="#8A98A6"/>
+            <stop offset="22%" stop-color="#586572"/>
+            <stop offset="68%" stop-color="#2E3741"/>
+            <stop offset="100%" stop-color="#171D24"/>
+          </linearGradient>
+          <linearGradient id="${wgid}" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="${team.hi}"/>
+            <stop offset="100%" stop-color="${team.dark}"/>
           </linearGradient>
         </defs>
-        <!-- Tall periscope, comms mast & radar array in (0,1) -->
-        <line x1="142" y1="14" x2="142" y2="112" stroke="#9AA6B2" stroke-width="5.5" stroke-linecap="round"/>
-        <line x1="142" y1="18" x2="162" y2="18" stroke="#CBD5E1" stroke-width="4.5" stroke-linecap="round"/>
-        <line x1="162" y1="30" x2="162" y2="112" stroke="#64717E" stroke-width="4"/>
-        <rect x="122" y="54" width="56" height="12" rx="3" fill="#54606D" stroke="#1E242B" stroke-width="2"/>
-        <!-- Tall armored conning sail in (1,1) -->
-        <path d="M 114,226 L 124,108 L 176,108 L 186,226 Z"
-              fill="#3F4954" stroke="#181E25" stroke-width="3.8" stroke-linejoin="round"/>
-        <rect x="110" y="148" width="80" height="12" rx="4" fill="#6F7D8A" stroke="#1D242B" stroke-width="2"/>
-        <!-- Main ballistic pressure hull across (2,0)-(2,2) -->
-        <polygon points="18,252 32,212 52,212 44,252" fill="#3E4852" stroke="#181E25" stroke-width="2.6"/>
-        <path d="M 14,252 C 22,226 68,218 122,218 L 238,218 C 274,218 292,232 294,252 C 292,272 272,284 238,284 L 122,284 C 68,284 22,276 14,252 Z"
-              fill="url(#${gid})" stroke="#171D24" stroke-width="4"/>
+        <!-- Slender optical periscope & ESM antenna extruding cleanly into edge square (0,1) -->
+        <line x1="148" y1="20" x2="148" y2="168" stroke="#CBD5E1" stroke-width="5.5" stroke-linecap="round"/>
+        <line x1="148" y1="20" x2="168" y2="20" stroke="#E2E8F0" stroke-width="6" stroke-linecap="round"/>
+        <circle cx="168" cy="20" r="3.8" fill="#7DD3FC" stroke="#1E293B" stroke-width="1.4"/>
+        <line x1="162" y1="68" x2="162" y2="168" stroke="#64748B" stroke-width="3.4" stroke-linecap="round"/>
+        <rect x="155" y="76" width="14" height="5" rx="1.5" fill="#94A3B8"/>
+        <!-- Compact, realistically proportioned hydro-sail at lower half of (1,1) -->
+        <path d="M 128,226 L 134,164 L 170,164 L 178,226 Z"
+              fill="#3B4550" stroke="#141A21" stroke-width="3.2" stroke-linejoin="round"/>
+        <rect x="122" y="186" width="60" height="8" rx="3" fill="#7B8996" stroke="#1C232B" stroke-width="1.6"/>
+        <!-- Sleek hydrodynamic pressure hull across (2,0)-(2,2) -->
+        <polygon points="18,254 32,216 50,216 42,254" fill="#38424C" stroke="#141A21" stroke-width="2.4"/>
+        <path d="M 14,254 C 22,230 66,222 122,222 L 238,222 C 274,222 292,234 294,254 C 292,272 272,284 238,284 L 122,284 C 66,284 22,276 14,254 Z"
+              fill="url(#${gid})" stroke="#13181E" stroke-width="3.6"/>
+        <line x1="58" y1="232" x2="266" y2="232" stroke="rgba(226, 238, 250, 0.42)" stroke-width="2.4"/>
+        <path d="M 48,276 L 266,276 L 258,284 L 56,284 Z" fill="url(#${wgid})" opacity="0.88"/>
         ${renderWaterline(14, 288, 286)}
       `;
     }
 
-    // Rotations '0', '90', '270': 3/4 elevated submarine hull + wide diving hydrofoil wings
+    // Rotations '0', '90', '270': sleek 3/4 submarine pressure hull + refined hydrofoil diving planes
     const baseT =
       style === 'classic'
         ? `
           <defs>
             <linearGradient id="${gid}" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#532E14"/>
-              <stop offset="50%" stop-color="#B8733B"/>
-              <stop offset="100%" stop-color="#DE9E60"/>
+              <stop offset="0%" stop-color="#4A260F"/>
+              <stop offset="48%" stop-color="#B66E36"/>
+              <stop offset="100%" stop-color="#E6A86A"/>
             </linearGradient>
           </defs>
-          <path d="M 10,50 C 16,22 48,14 98,16 L 202,16 C 252,14 284,22 290,50 C 284,78 252,86 202,84 L 98,84 C 48,86 16,78 10,50 Z"
-                fill="url(#${gid})" stroke="#261307" stroke-width="4"/>
-          <path d="M 150,8 C 172,14 184,38 184,78 L 184,234 C 182,268 168,288 150,290 C 132,288 118,268 116,234 L 116,78 C 116,38 128,14 150,8 Z"
-                fill="url(#${gid})" stroke="#261307" stroke-width="4"/>
-          <ellipse cx="150" cy="144" rx="22" ry="32" fill="#B88232" stroke="#361E0B" stroke-width="2.8"/>
-          <circle cx="150" cy="136" r="10" fill="#6EC8E8" stroke="#2D1B0A" stroke-width="2"/>
-          <rect x="34" y="38" width="38" height="10" rx="3" fill="#4E8A7E" stroke="#274740" stroke-width="1.4"/>
-          <rect x="228" y="38" width="38" height="10" rx="3" fill="#4E8A7E" stroke="#274740" stroke-width="1.4"/>
+          <path d="M 14,50 C 20,28 52,20 100,22 L 200,22 C 248,20 280,28 286,50 C 280,72 248,80 200,78 L 100,78 C 52,80 20,72 14,50 Z"
+                fill="url(#${gid})" stroke="#241206" stroke-width="3.6"/>
+          <path d="M 150,10 C 170,16 180,40 180,80 L 180,234 C 178,266 166,286 150,288 C 134,286 122,266 120,234 L 120,80 C 120,40 130,16 150,10 Z"
+                fill="url(#${gid})" stroke="#241206" stroke-width="3.6"/>
+          <ellipse cx="150" cy="144" rx="18" ry="26" fill="#B88232" stroke="#361E0B" stroke-width="2.4"/>
+          <circle cx="150" cy="138" r="8.5" fill="#6EC8E8" stroke="#2D1B0A" stroke-width="1.8"/>
+          <rect x="142" y="216" width="16" height="44" rx="6" fill="${team.base}" opacity="0.8"/>
         `
         : `
           <defs>
             <linearGradient id="${gid}" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#363F48"/>
-              <stop offset="50%" stop-color="#6A7682"/>
-              <stop offset="100%" stop-color="#96A2AE"/>
+              <stop offset="0%" stop-color="#222931"/>
+              <stop offset="48%" stop-color="#5A6673"/>
+              <stop offset="100%" stop-color="#96A4B2"/>
             </linearGradient>
           </defs>
-          <path d="M 8,54 L 30,20 L 270,20 L 292,54 L 274,82 L 26,82 Z"
-                fill="url(#${gid})" stroke="#252C34" stroke-width="4" stroke-linejoin="round"/>
-          <path d="M 150,8 C 172,12 184,36 184,76 L 184,236 C 182,270 168,290 150,292 C 132,290 118,270 116,236 L 116,76 C 116,36 128,12 150,8 Z"
-                fill="url(#${gid})" stroke="#252C34" stroke-width="4"/>
-          <rect x="132" y="114" width="36" height="66" rx="14" fill="#3F4953" stroke="#1E242B" stroke-width="2.6"/>
-          <circle cx="150" cy="134" r="7" fill="#909CA8" stroke="#1E242B" stroke-width="1.6"/>
+          <path d="M 10,54 L 34,24 L 266,24 L 290,54 L 270,78 L 30,78 Z"
+                fill="url(#${gid})" stroke="#171D24" stroke-width="3.6" stroke-linejoin="round"/>
+          <path d="M 150,10 C 170,14 180,38 180,78 L 180,236 C 178,268 166,288 150,290 C 134,288 122,268 120,236 L 120,78 C 120,38 130,14 150,10 Z"
+                fill="url(#${gid})" stroke="#171D24" stroke-width="3.6"/>
+          <rect x="136" y="122" width="28" height="52" rx="12" fill="#36404A" stroke="#141A21" stroke-width="2.4"/>
+          <circle cx="150" cy="138" r="5.5" fill="#94A3B8" stroke="#141A21" stroke-width="1.5"/>
+          <rect x="142" y="216" width="16" height="46" rx="6" fill="${team.base}" opacity="0.82"/>
         `;
 
     if (rot === '0') return baseT;
     return `<g transform="rotate(${rot}, 150, 150)">${baseT}</g>`;
   }
 
-  function getBoardCorvetteLMarkup(rot, style, uid) {
-    // Option A rotation-aware L-4 Corvette / Galleon:
-    //  - '0' (offsets (0,0),(1,0),(1,1),(1,2)): Upright true side-profile (stern tower at (0,0)!)
-    //  - '180' (offsets (0,0),(0,1),(0,2),(1,2)): Upright 3/4 hull along top + forward assault bay/sponson at (1,2) (NEVER upside-down!)
-    //  - '90' / '270': Upright 3/4 vertical hull along 3-cell column + port/starboard outrigger command bay!
+  function getBoardCorvetteLMarkup(rot, style, uid, team) {
     if (rot === '0') {
-      return getCorvetteSideProfileMarkup(style, uid);
+      return getCorvetteSideProfileMarkup(style, uid, team);
     }
 
     const gid = `bcor-${rot}-${uid}`;
+    const wgid = `bcor-wl-${rot}-${uid}`;
 
     if (rot === '180') {
-      // 300 x 200 — offsets: (0,0), (0,1), (0,2), (1,2) -> Mirror-flipped upright side profile? Wait:
-      // Row 0 has 3 cells (0,0)-(0,2) and Row 1 has (1,2) -> draw sleek 3/4 elevated hull along row 0
-      // with an armored starboard tender/helipad dock extending down into (1,2), 100% right-side-up!
       if (style === 'classic') {
         return `
           <defs>
             <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#8F512A"/>
-              <stop offset="55%" stop-color="#623217"/>
-              <stop offset="100%" stop-color="#361A0A"/>
+              <stop offset="0%" stop-color="#A66238"/>
+              <stop offset="52%" stop-color="#683619"/>
+              <stop offset="100%" stop-color="#311608"/>
+            </linearGradient>
+            <linearGradient id="${wgid}" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="${team.hi}"/>
+              <stop offset="100%" stop-color="${team.dark}"/>
             </linearGradient>
           </defs>
-          <!-- Moored escort gunboat tender in (1,2) linked to main galleon bow -->
           <rect x="234" y="76" width="32" height="44" rx="4" fill="#5D3518" stroke="#241308" stroke-width="2.4"/>
           <path d="M 210,136 L 236,118 L 282,118 C 292,126 294,142 294,154 C 294,168 286,184 274,186 L 222,186 L 208,162 Z"
-                fill="url(#${gid})" stroke="#221107" stroke-width="3.4"/>
-          <path d="M 250,150 L 216,122 L 266,134 Z" fill="#FAF3E3" stroke="#8C7450" stroke-width="1.6"/>
+                fill="url(#${gid})" stroke="#221107" stroke-width="3.2"/>
+          <path d="M 250,150 L 216,122 L 266,134 Z" fill="#FCF6E6" stroke="#8C7450" stroke-width="1.5"/>
           ${renderWaterline(210, 292, 186)}
-          <!-- Upright side-profile Galleon along row 0 (0,0)-(0,2) -->
-          ${renderClassicMast(88, 60, 50, 54, uid, 1, true)}
-          ${renderClassicMast(190, 60, 48, 52, uid, 2, false)}
+          ${renderClassicMast(88, 60, 50, 54, uid, 1, team, true)}
+          ${renderClassicMast(190, 60, 48, 52, uid, 2, team, false)}
           <path d="M 10,50 L 66,58 L 252,58 C 276,59 286,70 290,78 L 268,92 L 24,92 L 12,76 Z"
-                fill="url(#${gid})" stroke="#1E0E06" stroke-width="3.4"/>
-          <line x1="34" y1="74" x2="266" y2="75" stroke="#F4D587" stroke-width="4.5" stroke-dasharray="10 8"/>
+                fill="url(#${gid})" stroke="#1E0E06" stroke-width="3.2"/>
+          <path d="M 22,84 L 272,84 L 268,92 L 24,92 Z" fill="url(#${wgid})"/>
           ${renderWaterline(12, 288, 92)}
         `;
       }
       return `
         <defs>
           <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="#A3AEB8"/>
-            <stop offset="52%" stop-color="#737F8B"/>
-            <stop offset="100%" stop-color="#414B55"/>
+            <stop offset="0%" stop-color="#BEC9D4"/>
+            <stop offset="48%" stop-color="#788491"/>
+            <stop offset="100%" stop-color="#353E48"/>
+          </linearGradient>
+          <linearGradient id="${wgid}" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="${team.hi}"/>
+            <stop offset="100%" stop-color="${team.dark}"/>
           </linearGradient>
         </defs>
-        <!-- Starboard helipad / VLS assault pontoon extending cleanly into (1,2) -->
         <path d="M 210,82 L 290,82 L 290,174 L 268,188 L 218,188 L 208,166 Z"
-              fill="url(#${gid})" stroke="#262D35" stroke-width="3.4" stroke-linejoin="round"/>
-        <rect x="220" y="114" width="58" height="58" rx="6" fill="#505A64" stroke="#9AA5B1" stroke-width="1.8"/>
+              fill="url(#${gid})" stroke="#222931" stroke-width="3.2" stroke-linejoin="round"/>
+        <rect x="220" y="114" width="58" height="58" rx="6" fill="#4E5863" stroke="#9AA5B1" stroke-width="1.6"/>
         <circle cx="249" cy="143" r="19" fill="none" stroke="#F4D03F" stroke-width="2" stroke-dasharray="6 4"/>
-        <path d="M 241,134 L 241,152 M 257,134 L 257,152 M 241,143 L 257,143" stroke="#E2E8F0" stroke-width="2.6" stroke-linecap="round"/>
-        <!-- Upright stealth corvette hull along row 0 (0,0)-(0,2) -->
-        <path d="M 76,60 L 88,28 L 166,28 L 182,60 Z" fill="#5E6A76" stroke="#252C34" stroke-width="2.6"/>
-        <rect x="98" y="36" width="52" height="9" rx="2" fill="#18222C"/>
+        <path d="M 241,134 L 241,152 M 257,134 L 257,152 M 241,143 L 257,143" stroke="#E2E8F0" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M 76,60 L 88,28 L 166,28 L 182,60 Z" fill="#5E6A76" stroke="#222931" stroke-width="2.4"/>
+        <rect x="98" y="36" width="52" height="9" rx="2" fill="#101A24"/>
         <path d="M 10,60 L 266,60 L 294,52 L 274,90 L 22,90 L 12,76 Z"
-              fill="url(#${gid})" stroke="#222931" stroke-width="3.4" stroke-linejoin="round"/>
-        <path d="M 20,83 L 276,83 L 274,90 L 22,90 Z" fill="#9E2A2B"/>
+              fill="url(#${gid})" stroke="#1E252D" stroke-width="3.2" stroke-linejoin="round"/>
+        <path d="M 20,82 L 276,82 L 274,90 L 22,90 Z" fill="url(#${wgid})"/>
         ${renderWaterline(12, 288, 91)}
       `;
     }
 
-    // '90' (200x300: spine col 0 (0,0)-(2,0), wing at (0,1))
-    // '270' (200x300: spine col 1 (0,1)-(2,1), wing at (2,0))
     const spineX = rot === '90' ? 0 : 100;
     const wingX = rot === '90' ? 100 : 0;
     const wingY = rot === '90' ? 0 : 200;
 
     return `
-      <!-- 3/4 Elevated Vertical Corvette/Galleon Spine + Outrigger Bay -->
       <rect x="${Math.min(spineX, wingX) + 50}" y="${wingY + 34}" width="100" height="32" rx="6"
-            fill="${style === 'classic' ? '#5D3518' : '#4D5762'}" stroke="${style === 'classic' ? '#241308' : '#252C34'}" stroke-width="3"/>
-      <!-- Outrigger Bay / Gunboat at (wingX, wingY) -->
+            fill="${style === 'classic' ? '#5D3518' : '#4D5762'}" stroke="${style === 'classic' ? '#241308' : '#222931'}" stroke-width="3"/>
       <g transform="translate(${wingX}, ${wingY})">
         ${
           style === 'classic'
-            ? `<path d="M 16,24 L 50,10 L 84,24 L 84,78 L 72,90 L 28,90 L 16,78 Z" fill="#7D4522" stroke="#221107" stroke-width="3.2"/>
-               <path d="M 24,52 Q 50,24 76,52 Q 50,42 24,52 Z" fill="#FAF3E3" stroke="#8C7450" stroke-width="1.8"/>`
-            : `<rect x="14" y="14" width="72" height="72" rx="10" fill="#64707C" stroke="#262D35" stroke-width="3.2"/>
-               <circle cx="50" cy="50" r="22" fill="none" stroke="#F4D03F" stroke-width="2.2" stroke-dasharray="6 4"/>
-               <path d="M 41,40 L 41,60 M 59,40 L 59,60 M 41,50 L 59,50" stroke="#E2E8F0" stroke-width="2.8" stroke-linecap="round"/>`
+            ? `<path d="M 16,24 L 50,10 L 84,24 L 84,78 L 72,90 L 28,90 L 16,78 Z" fill="#7D4522" stroke="#221107" stroke-width="3"/>
+               <path d="M 24,52 Q 50,24 76,52 Q 50,42 24,52 Z" fill="#FCF6E6" stroke="#8C7450" stroke-width="1.7"/>`
+            : `<rect x="14" y="14" width="72" height="72" rx="10" fill="#64707C" stroke="#222931" stroke-width="3"/>
+               <circle cx="50" cy="50" r="22" fill="none" stroke="#F4D03F" stroke-width="2" stroke-dasharray="6 4"/>
+               <path d="M 41,40 L 41,60 M 59,40 L 59,60 M 41,50 L 59,50" stroke="#E2E8F0" stroke-width="2.6" stroke-linecap="round"/>`
         }
       </g>
-      <!-- Upright 3-cell vertical warship spine -->
       <g transform="translate(${spineX}, 0)">
-        ${getVerticalLinearMarkup('destroyer', 3, style, `${uid}-sp`)}
+        ${getVerticalLinearMarkup('destroyer', 3, style, `${uid}-sp`, team)}
       </g>
     `;
   }
@@ -852,12 +991,6 @@
      3. PUBLIC API
      ======================================================================== */
 
-  /**
-   * Returns a complete inline SVG for the 20x20 board using Option A:
-   *  - H & D1 (+45deg) & D2 (-45deg — upright!) use rich 3/4 side-profile silhouettes
-   *  - V uses upright elevated 3/4 vertical hulls
-   *  - Non-linear 2x5, T-5, and L-4 adapt real ship towers/sails/sponsons to each rotation
-   */
   function getShipSVG(shipId, rotation, opts) {
     const spec = Rules.getShipSpec(shipId);
     if (!spec) return '';
@@ -865,6 +998,8 @@
     const isSunk = Boolean(opts && opts.sunk);
     const isMini = Boolean(opts && opts.mini);
     const style = opts && opts.style === 'classic' ? 'classic' : 'modern';
+    const playerId = opts && opts.playerId === 2 ? 2 : 1;
+    const team = getHullStripeColors(playerId);
     const isClassic = style === 'classic';
     const uid = ++svgCounter;
 
@@ -879,22 +1014,20 @@
     if (spec.shape === 'rect2x5') {
       hullBody =
         rot === 'V'
-          ? getVerticalCarrierMarkup(style, uid)
-          : getCarrierSideMarkup(style, uid);
+          ? getVerticalCarrierMarkup(style, uid, team)
+          : getCarrierSideMarkup(style, uid, team);
     } else if (spec.shape === 't5') {
-      hullBody = getBoardSubmarineTMarkup(rot, style, uid);
+      hullBody = getBoardSubmarineTMarkup(rot, style, uid, team);
     } else if (spec.shape === 'l4') {
-      hullBody = getBoardCorvetteLMarkup(rot, style, uid);
+      hullBody = getBoardCorvetteLMarkup(rot, style, uid, team);
     } else {
       const len = spec.cellsCount;
       if (rot === 'H') {
-        hullBody = getLinearSideMarkup(shipId, style, uid);
+        hullBody = getLinearSideMarkup(shipId, style, uid, team);
       } else if (rot === 'V') {
-        hullBody = getVerticalLinearMarkup(shipId, len, style, uid);
+        hullBody = getVerticalLinearMarkup(shipId, len, style, uid, team);
       } else {
-        // D1 (\): +45 deg (bow down-right, masts up-right — RIGHT-SIDE-UP!)
-        // D2 (/): -45 deg (bow up-right, masts up-left — RIGHT-SIDE-UP!)
-        const base = getLinearSideMarkup(shipId, style, uid);
+        const base = getLinearSideMarkup(shipId, style, uid, team);
         const mid = len * 50;
         const angle = rot === 'D1' ? 45 : -45;
         const scaleX = len <= 2 ? 1.24 : 1.3;
@@ -911,8 +1044,10 @@
   }
 
   /**
-   * Pure broadside side-profile SVG for the Bottom Firing Fleet Strip,
-   * Mobile Top Fleet Bar, Sunk Ship Popup, and Dock previews.
+   * True broadside photorealistic side-profile SVG used everywhere:
+   *  - Bottom Firing Fleet Strip
+   *  - Right-Side Desktop Fleet Rail & Mobile Top Fleet Bar
+   *  - Deploy Dock Previews & Sunk Ship Popup
    */
   function getSideProfileSVG(shipId, opts) {
     const spec = Rules.getShipSpec(shipId);
@@ -920,6 +1055,8 @@
     const isSunk = Boolean(opts && opts.sunk);
     const isMini = Boolean(opts && opts.mini);
     const style = opts && opts.style === 'classic' ? 'classic' : 'modern';
+    const playerId = opts && opts.playerId === 2 ? 2 : 1;
+    const team = getHullStripeColors(playerId);
     const uid = ++svgCounter;
 
     let w = 300;
@@ -929,19 +1066,19 @@
     if (spec.shape === 'rect2x5') {
       w = 500;
       h = 200;
-      body = getCarrierSideMarkup(style, uid);
+      body = getCarrierSideMarkup(style, uid, team);
     } else if (spec.shape === 't5') {
       w = 300;
       h = 120;
-      body = getSubmarineSideProfileMarkup(style, uid);
+      body = getSubmarineSideProfileMarkup(style, uid, team);
     } else if (spec.shape === 'l4') {
       w = 300;
       h = 200;
-      body = getCorvetteSideProfileMarkup(style, uid);
+      body = getCorvetteSideProfileMarkup(style, uid, team);
     } else {
       w = spec.cellsCount * 100;
       h = 100;
-      body = getLinearSideMarkup(shipId, style, uid);
+      body = getLinearSideMarkup(shipId, style, uid, team);
     }
 
     const classes = ['ship-svg', 'ship-svg--profile'];
@@ -952,20 +1089,11 @@
   }
 
   /**
-   * Fleet status bar icon:
-   *  - Horizontal (Mobile Top Bar): pure side-profile warship!
-   *  - Vertical (Desktop Side Rail): upright 3/4 vertical or compact icon!
+   * Fleet status bar icon — now uses the new side-profile photorealistic ship graphics
+   * on BOTH the Desktop right-side rail AND the Mobile horizontal top bar!
    */
   function getSidebarSVG(shipId, opts) {
-    const spec = Rules.getShipSpec(shipId);
-    if (!spec) return '';
-    if (opts && opts.horizontal) {
-      return getSideProfileSVG(shipId, { ...(opts || {}), mini: true });
-    }
-    let rot = spec.rotations[0];
-    if (spec.rotations.includes('V')) rot = 'V';
-    else if (spec.rotations.includes('90')) rot = '90';
-    return getShipSVG(shipId, rot, {
+    return getSideProfileSVG(shipId, {
       ...(opts || {}),
       mini: true
     });
