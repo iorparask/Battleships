@@ -201,19 +201,57 @@ body.edition-salvo .coord-label {
 body.edition-salvo .sea-grid-wrap {
   width: calc(var(--cell-size) * 20);
   height: calc(var(--cell-size) * 20);
+  background:
+    radial-gradient(circle at 26% 20%, rgba(255, 255, 255, 0.16), transparent 52%),
+    radial-gradient(circle at 78% 76%, rgba(12, 54, 96, 0.24), transparent 56%),
+    linear-gradient(160deg, var(--ocean-light) 0%, var(--ocean-mid) 54%, var(--ocean-dark) 100%);
+}
+
+/* Living Ocean Ambient Wave & Marine Wildlife Canvas (strictly below ships, pegs & pins) */
+.sea-ambient-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
 }
 
 body.edition-salvo .cells-layer {
+  z-index: 2;
   grid-template-columns: repeat(20, 1fr);
   grid-template-rows: repeat(20, 1fr);
 }
 
+body.edition-salvo .ships-layer {
+  z-index: 3;
+}
+
+body.edition-salvo .ghost-layer,
+body.edition-salvo .aim-layer {
+  z-index: 4;
+}
+
+body.edition-salvo .pegs-layer {
+  z-index: 5;
+}
+
+body.edition-salvo .plots-layer {
+  z-index: 6;
+}
+
+/* Fainter ocean gridlines so the 20x20 grid reads like a real sea rather than a plastic board */
+body.edition-salvo .sea-cell {
+  border-right: 1px solid rgba(226, 245, 255, 0.15);
+  border-bottom: 1px solid rgba(226, 245, 255, 0.15);
+}
+
 body.edition-salvo .sea-cell:nth-child(10n) {
-  border-right: 1px solid var(--ocean-line);
+  border-right: 1px solid rgba(226, 245, 255, 0.15);
 }
 
 body.edition-salvo .sea-cell:nth-child(n + 91) {
-  border-bottom: 1px solid var(--ocean-line);
+  border-bottom: 1px solid rgba(226, 245, 255, 0.15);
 }
 
 body.edition-salvo .sea-cell:nth-child(20n) {
@@ -224,19 +262,21 @@ body.edition-salvo .sea-cell:nth-child(n + 381) {
   border-bottom: none;
 }
 
-/* Slightly subtler recessed holes so 400 cells stay crisp and airy */
+/* Smaller, fainter coordinate dots so open sea waves & wildlife breathe */
 body.edition-salvo .sea-cell::after {
-  width: 24%;
-  height: 24%;
+  width: 12%;
+  height: 12%;
+  opacity: 0.34;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.45);
 }
 
-/* Subtle 5x5 quadrant guide lines for faster 20x20 coordinate scanning */
+/* Subtle 5x5 quadrant guide lines for quick coordinate orientation */
 body.edition-salvo .sea-cell.quad-right {
-  border-right: 1.5px solid rgba(255, 255, 255, 0.28);
+  border-right: 1px solid rgba(232, 248, 255, 0.25);
 }
 
 body.edition-salvo .sea-cell.quad-bottom {
-  border-bottom: 1.5px solid rgba(255, 255, 255, 0.28);
+  border-bottom: 1px solid rgba(232, 248, 255, 0.25);
 }
 
 body.edition-salvo .pegs-layer {
@@ -455,6 +495,151 @@ body.edition-salvo .dock-ship-svg-box {
   max-width: 145px;
 }
 
+/* ---------- Bottom Firing Fleet Strip (Amiga-Style Per-Ship Barrage) ---------- */
+
+.firing-fleet-strip {
+  position: fixed;
+  left: 50%;
+  bottom: 8px;
+  transform: translate(-50%, 125%);
+  z-index: 860;
+  width: min(94vw, 1120px);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 14px 9px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(12, 30, 50, 0.94) 0%, rgba(7, 19, 34, 0.97) 100%);
+  border: 2px solid var(--brass);
+  box-shadow:
+    0 12px 34px rgba(0, 0, 0, 0.62),
+    0 0 22px var(--brass-glow);
+  transition: transform 0.22s cubic-bezier(0.22, 1.15, 0.36, 1), opacity 0.2s ease;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.firing-fleet-strip.firing-fleet-strip--visible {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+
+.firing-fleet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 2px;
+}
+
+.firing-fleet-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+
+.firing-fleet-counter {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #e2eefb;
+}
+
+.firing-fleet-ships {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 6px 2px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(38, 118, 178, 0.22) 0%, rgba(20, 76, 128, 0.48) 72%, rgba(12, 48, 86, 0.68) 100%);
+  border: 1px solid rgba(125, 195, 245, 0.28);
+}
+
+.firing-ship-card {
+  position: relative;
+  flex: 1 1 0;
+  max-width: 175px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 5px 4px;
+  border-radius: 8px;
+  border: 1.5px solid transparent;
+  background: rgba(255, 255, 255, 0.04);
+  transition: border-color 0.15s ease, background 0.15s ease, opacity 0.2s ease, transform 0.14s ease;
+}
+
+.firing-ship-card--active {
+  border-color: #fde047;
+  background: rgba(250, 204, 21, 0.18);
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.45);
+}
+
+.firing-ship-card--spent {
+  opacity: 0.56;
+}
+
+.firing-ship-card--recoil .firing-ship-svg {
+  animation: firing-ship-kick 0.17s ease-out;
+}
+
+@keyframes firing-ship-kick {
+  0% { transform: translate(0, 0) scale(1); filter: brightness(1.45); }
+  35% { transform: translate(-4px, 3px) scale(0.96); filter: brightness(1.25); }
+  100% { transform: translate(0, 0) scale(1); filter: brightness(1); }
+}
+
+.firing-ship-svg {
+  width: 100%;
+  height: 44px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.firing-ship-svg .ship-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.firing-ship-footer {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.firing-ship-name {
+  font-size: 10px;
+  font-weight: 700;
+  color: #dbeafe;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.firing-ship-ammo {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--brass);
+  color: var(--accent-badge-text);
+  flex-shrink: 0;
+}
+
+.firing-ship-card--spent .firing-ship-ammo {
+  background: rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+}
+
 /* ---------- Mobile Salvo Bar (hidden on desktop) ---------- */
 
 .mobile-salvo-bar {
@@ -557,6 +742,65 @@ body.edition-salvo .dock-ship-svg-box {
 
   .mobile-salvo-actions .btn.hidden {
     display: none;
+  }
+
+  /* During barrage on mobile portrait, swap #mobile-salvo-bar for the Firing Fleet Strip in the exact same slot! */
+  body.edition-salvo.phase-battle.phase-barrage #mobile-salvo-bar {
+    display: none;
+  }
+
+  body.edition-salvo.phase-battle.phase-barrage #firing-fleet-strip {
+    position: static;
+    left: auto;
+    bottom: auto;
+    transform: none;
+    opacity: 1;
+    order: 2;
+    width: calc(var(--cell-size) * 20 + 20px);
+    max-width: calc(100vw - 6px);
+    padding: 5px 6px 6px;
+    border-radius: 12px;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+
+  body.edition-salvo.phase-battle.phase-barrage #firing-fleet-strip.firing-fleet-strip--top {
+    order: 1;
+  }
+
+  body.edition-salvo.phase-battle.phase-barrage.turn-p2 #lane-1,
+  body.edition-salvo.phase-battle.phase-barrage.turn-p2 #lane-2 {
+    order: 2;
+  }
+
+  body.edition-salvo.phase-battle.phase-barrage #firing-fleet-strip.firing-fleet-strip--flipped {
+    transform: rotate(180deg);
+  }
+
+  body.edition-salvo .firing-fleet-ships {
+    gap: 3px;
+    padding: 3px 3px 2px;
+  }
+
+  body.edition-salvo .firing-ship-card {
+    padding: 2px 2px 3px;
+  }
+
+  body.edition-salvo .firing-ship-svg {
+    height: 34px;
+  }
+
+  body.edition-salvo .firing-ship-name {
+    display: none;
+  }
+
+  body.edition-salvo .firing-ship-footer {
+    justify-content: center;
+  }
+
+  body.edition-salvo .firing-ship-ammo {
+    font-size: 9px;
+    padding: 0 4px;
   }
 
   /* In 2-player portrait tabletop mode, flip the entire stage 180deg for Player 2's turn */

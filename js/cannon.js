@@ -947,7 +947,7 @@
           }
 
           // Draw Big Cannon centered on shooter's sea
-          if (cannonScale > 0.01) {
+          if (!useFleetStripOrigins && cannonScale > 0.01) {
             drawCannon(originX, originY, cannonScale, cannonAngle, recoilPx, baseSize, emergeProgress);
           }
 
@@ -1171,6 +1171,8 @@
         neutralAngle,
         shots,
         staggerMs,
+        hideCenterCannon,
+        onShotLaunch,
         onShotImpact
       } = params || {};
 
@@ -1178,9 +1180,10 @@
         return Promise.resolve({ cancelled: false });
       }
 
+      const useFleetStripOrigins = Boolean(hideCenterCannon);
       const baseSize = clamp(seaWidth * 0.34, 96, 250);
       const fxScale = clamp(cellSize / 34, 0.58, 1.55);
-      const muzzleDist = (cannonStyle === 'modern' ? 90 : 78) * (baseSize / 150);
+      const muzzleDist = useFleetStripOrigins ? 0 : (cannonStyle === 'modern' ? 90 : 78) * (baseSize / 150);
       const defaultAngle =
         typeof neutralAngle === 'number'
           ? neutralAngle
@@ -1192,17 +1195,25 @@
       const stagger =
         typeof staggerMs === 'number'
           ? staggerMs
-          : count >= 18
-            ? 105
-            : count >= 10
-              ? 118
-              : 140;
-      const flightDur = 540;
-      const T_EMERGE_END = 220;
-      const T_FIRST_LAUNCH = 260;
+          : useFleetStripOrigins
+            ? count >= 20
+              ? 125
+              : count >= 12
+                ? 155
+                : 185
+            : count >= 18
+              ? 105
+              : count >= 10
+                ? 118
+                : 140;
+      const flightDur = useFleetStripOrigins ? 590 : 540;
+      const T_EMERGE_END = useFleetStripOrigins ? 0 : 220;
+      const T_FIRST_LAUNCH = useFleetStripOrigins ? 190 : 260;
 
       const plan = shots.map((s, idx) => {
-        const angle = Math.atan2(s.targetY - originY, s.targetX - originX);
+        const ox = typeof s.originX === 'number' ? s.originX : originX;
+        const oy = typeof s.originY === 'number' ? s.originY : originY;
+        const angle = Math.atan2(s.targetY - oy, s.targetX - ox);
         const launchAt = T_FIRST_LAUNCH + idx * stagger;
         return {
           index: idx,
@@ -1211,8 +1222,8 @@
           isHit: Boolean(s.isHit),
           isSunk: Boolean(s.isSunk),
           angle,
-          muzzleX: originX + Math.cos(angle) * muzzleDist,
-          muzzleY: originY + Math.sin(angle) * muzzleDist,
+          muzzleX: ox + Math.cos(angle) * muzzleDist,
+          muzzleY: oy + Math.sin(angle) * muzzleDist,
           launchAt,
           impactAt: launchAt + flightDur,
           launched: false,
@@ -1362,6 +1373,9 @@
               shot.launched = true;
               lastLaunchElapsed = elapsed;
               spawnQuickMuzzle(shot);
+              if (typeof onShotLaunch === 'function') {
+                onShotLaunch(shot.index);
+              }
               if (audio && elapsed - lastFireSfx >= 165) {
                 lastFireSfx = elapsed;
                 audio.playCannonFire();
@@ -1424,7 +1438,7 @@
             recoilPx = rt < 0.25 ? lerp(0, 17, rt / 0.25) : lerp(17, 0, (rt - 0.25) / 0.75);
           }
 
-          if (cannonScale > 0.01) {
+          if (!useFleetStripOrigins && cannonScale > 0.01) {
             drawCannon(originX, originY, cannonScale, cannonAngle, recoilPx, baseSize, emergeProgress);
           }
 

@@ -269,6 +269,22 @@
         validTargets.push({ row: t.row, col: t.col, coord: Rules.coordLabel(t.row, t.col) });
       }
 
+      // Map every salvo shot to the exact surviving attacker ship responsible for firing it
+      const attacker = state.players[attackerId];
+      const shipStatusById = new Map(attacker.ships.map((s) => [s.shipId, s]));
+      const shipQuotas = [];
+      const shooterQueue = [];
+      for (let si = 0; si < Rules.FLEET.length; si++) {
+        const spec = Rules.FLEET[si];
+        const rec = shipStatusById.get(spec.id);
+        const alive = Boolean(rec && !rec.sunk);
+        const quota = alive ? Rules.computeShipShots(spec.id, state.options) : 0;
+        shipQuotas.push({ shipId: spec.id, alive, totalShots: quota });
+        for (let q = 0; q < quota; q++) {
+          shooterQueue.push(spec.id);
+        }
+      }
+
       // Simulate cumulative hit counts across this salvo so sink/victory triggers on exact shot
       const simHits = new Map();
       const simSunk = new Set();
@@ -302,6 +318,7 @@
           index: i,
           attackerId,
           defenderId,
+          shooterShipId: shooterQueue[i] || (shooterQueue.length > 0 ? shooterQueue[shooterQueue.length - 1] : null),
           row: t.row,
           col: t.col,
           coord: t.coord,
@@ -316,12 +333,22 @@
         if (isVictory) break;
       }
 
+      // Trim displayed shipQuotas if open cells or early victory capped total shots
+      const actualPerShip = {};
+      shots.forEach((s) => {
+        if (s.shooterShipId) actualPerShip[s.shooterShipId] = (actualPerShip[s.shooterShipId] || 0) + 1;
+      });
+      shipQuotas.forEach((q) => {
+        q.plannedShots = actualPerShip[q.shipId] || 0;
+      });
+
       state.queuedTargets = [];
       state.phase = PHASES.BARRAGE_ANIMATING;
       state.pendingSalvo = {
         turnNumber: state.turnNumber,
         attackerId,
         defenderId,
+        shipQuotas,
         shots,
         hitsCount: 0,
         missesCount: 0,

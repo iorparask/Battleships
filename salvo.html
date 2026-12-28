@@ -79,6 +79,7 @@
           <div class="board-body">
             <div class="row-headers salvo-row-headers" id="row-headers-1" aria-hidden="true"></div>
             <div class="sea-grid-wrap salvo-grid-wrap" id="grid-wrap-1" data-player="1">
+              <canvas class="sea-ambient-canvas" id="sea-fx-1" aria-hidden="true"></canvas>
               <div class="cells-layer salvo-cells-layer" id="cells-1" data-player="1" role="grid" aria-label="Player 1's 20 by 20 Sea"></div>
               <div class="ships-layer" id="ships-1" aria-hidden="true"></div>
               <div class="ghost-layer" id="ghost-1" aria-hidden="true"></div>
@@ -111,6 +112,15 @@
       </div>
     </div>
 
+    <!-- Firing Fleet Barrage Strip (Desktop: slides up at bottom; Mobile: swaps cleanly into salvo bar slot) -->
+    <section id="firing-fleet-strip" class="firing-fleet-strip hidden" aria-label="Active firing fleet" aria-live="polite">
+      <div class="firing-fleet-header">
+        <span id="firing-fleet-label" class="firing-fleet-label">FLEET BARRAGE</span>
+        <span id="firing-fleet-counter" class="firing-fleet-counter">0 / 14 shells</span>
+      </div>
+      <div id="firing-fleet-ships" class="firing-fleet-ships"></div>
+    </section>
+
     <!-- Right Lane: Player 2's 20x20 Sea -->
     <section class="lane" id="lane-2">
       <article class="sea-panel salvo-sea-panel" id="sea-panel-2" data-player="2">
@@ -127,6 +137,7 @@
           <div class="board-body">
             <div class="row-headers salvo-row-headers" id="row-headers-2" aria-hidden="true"></div>
             <div class="sea-grid-wrap salvo-grid-wrap" id="grid-wrap-2" data-player="2">
+              <canvas class="sea-ambient-canvas" id="sea-fx-2" aria-hidden="true"></canvas>
               <div class="cells-layer salvo-cells-layer" id="cells-2" data-player="2" role="grid" aria-label="Player 2's 20 by 20 Sea"></div>
               <div class="ships-layer" id="ships-2" aria-hidden="true"></div>
               <div class="ghost-layer" id="ghost-2" aria-hidden="true"></div>
@@ -207,7 +218,7 @@
   <!-- Title / Match Setup Modal -->
   <div id="title-overlay" class="overlay">
     <div class="modal-card modal-title">
-      <span id="app-version" class="setup-version" title="Version (YYYYMMDD.changeset)">20261228.6</span>
+      <span id="app-version" class="setup-version" title="Version (YYYYMMDD.changeset)">20261228.7</span>
       <div class="title-crest">💥</div>
       <h1 class="modal-heading">NEW BATTLESHIPS</h1>
       <p class="modal-subtitle">20×20 Amiga-Style Salvo Naval Combat (7 Ships • Non-Linear &amp; Diagonals)</p>
@@ -453,6 +464,7 @@
   <script defer src="js/salvo-state.js"></script>
   <script defer src="js/salvo-ai.js"></script>
   <script defer src="js/salvo-ships-svg.js"></script>
+  <script defer src="js/salvo-sea-fx.js"></script>
   <script defer src="js/audio.js"></script>
   <script defer src="js/cannon.js"></script>
   <script defer src="js/salvo-app.js"></script>

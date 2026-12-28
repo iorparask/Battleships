@@ -1,11 +1,11 @@
 (function (global) {
   'use strict';
 
-  const { SalvoRules, SalvoPlacement, SalvoState, SalvoAI, SalvoShipsSVG, Audio, CannonFX } =
+  const { SalvoRules, SalvoPlacement, SalvoState, SalvoAI, SalvoShipsSVG, SalvoSeaFX, Audio, CannonFX } =
     global.Battleship;
   const { PHASES } = SalvoState;
 
-  const APP_VERSION = '20261228.6';
+  const APP_VERSION = '20261228.7';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -148,6 +148,15 @@
       1: document.getElementById('fleet-strip-1'),
       2: document.getElementById('fleet-strip-2')
     },
+    seaFxCanvases: {
+      1: document.getElementById('sea-fx-1'),
+      2: document.getElementById('sea-fx-2')
+    },
+
+    firingFleetStrip: document.getElementById('firing-fleet-strip'),
+    firingFleetLabel: document.getElementById('firing-fleet-label'),
+    firingFleetCounter: document.getElementById('firing-fleet-counter'),
+    firingFleetShips: document.getElementById('firing-fleet-ships'),
 
     dockSlotLeft: document.getElementById('dock-slot-left'),
     dockSlotRight: document.getElementById('dock-slot-right'),
@@ -750,7 +759,7 @@
         </div>
         <div class="dock-ship-preview">
           <div class="dock-ship-svg-box" style="aspect-ratio: ${aspectRatio};">
-            ${SalvoShipsSVG.getShipSVG(spec.id, previewRot, { mini: true, style: activeFleetStyle })}
+            ${SalvoShipsSVG.getSideProfileSVG(spec.id, { mini: true, style: activeFleetStyle })}
           </div>
         </div>
         <span class="dock-ship-status">${placed ? '✓' : isSelected ? 'Active' : 'Place'}</span>
@@ -906,6 +915,7 @@
     document.body.classList.toggle('deploy-p1', phase === PHASES.P1_DEPLOY);
     document.body.classList.toggle('deploy-p2', phase === PHASES.P2_DEPLOY);
     document.body.classList.toggle('phase-battle', isBattleOrEnd);
+    document.body.classList.toggle('phase-barrage', phase === PHASES.BARRAGE_ANIMATING);
     document.body.classList.toggle('turn-p1', isBattleOrEnd && activeId === 1);
     document.body.classList.toggle('turn-p2', isBattleOrEnd && activeId === 2);
 
@@ -1043,6 +1053,7 @@
       renderDeployDock();
     }
     renderHistoryTicker();
+    if (seaFX) seaFX.resize();
   }
 
   /* ========================================================================
@@ -1079,7 +1090,7 @@
       aliveAfter === 0
         ? `${defender.name}'s entire armada has been destroyed!`
         : `${defender.name}: ${aliveAfter} afloat (${newBudget} shots next salvo)`;
-    els.sunkPopupShip.innerHTML = SalvoShipsSVG.getShipSVG(ship.shipId, SalvoRules.getDefaultRotation(ship.shipId), {
+    els.sunkPopupShip.innerHTML = SalvoShipsSVG.getSideProfileSVG(ship.shipId, {
       sunk: true,
       mini: true,
       style: activeFleetStyle
@@ -1162,6 +1173,7 @@
     matchGeneration += 1;
     cancelPendingCpuTurn();
     cannonFX.cancel();
+    hideFiringFleetStrip();
     hideSunkPopup();
     hideCurtain();
     els.victoryModal.classList.add('hidden');
@@ -1331,6 +1343,107 @@
     };
   }
 
+  function renderFiringFleetStrip(salvo) {
+    const strip = els.firingFleetStrip;
+    const container = els.firingFleetShips;
+    if (!strip || !container) return;
+
+    const attackerId = salvo.attackerId;
+    const attackerName = game.state.players[attackerId].name;
+    const afloatQuotas = (salvo.shipQuotas || []).filter((q) => q.alive && q.plannedShots > 0);
+    const totalShells = salvo.shots.length;
+
+    els.firingFleetLabel.textContent = `${attackerName.toUpperCase()} — FLEET BARRAGE`;
+    els.firingFleetCounter.textContent = `0 / ${totalShells} fired`;
+
+    container.innerHTML = '';
+    afloatQuotas.forEach((q) => {
+      const spec = SalvoRules.getShipSpec(q.shipId);
+      const horizBounds = SalvoRules.getRotationBounds(q.shipId, spec.rotations[0]);
+      const card = document.createElement('div');
+      card.className = 'firing-ship-card';
+      card.dataset.shipId = q.shipId;
+      card.dataset.remaining = String(q.plannedShots);
+      card.style.flex = `${Math.max(2, horizBounds.cols)} 1 0`;
+      card.innerHTML = `
+        <div class="firing-ship-svg">
+          ${SalvoShipsSVG.getSideProfileSVG(q.shipId, { mini: true, style: activeFleetStyle })}
+        </div>
+        <div class="firing-ship-footer">
+          <span class="firing-ship-name">${getDisplayShipName(q.shipId)}</span>
+          <span class="firing-ship-ammo">${q.plannedShots}</span>
+        </div>
+      `;
+      container.appendChild(card);
+    });
+
+    const isMobileTop = isMobilePortrait() && attackerId === 2;
+    const isMobileFlipped = isMobileTop && game.state.options.mode === 'pvp';
+    strip.classList.toggle('firing-fleet-strip--top', isMobileTop);
+    strip.classList.toggle('firing-fleet-strip--flipped', isMobileFlipped);
+    strip.classList.remove('hidden');
+    // Force reflow so desktop slide-up transition plays cleanly
+    void strip.offsetWidth;
+    strip.classList.add('firing-fleet-strip--visible');
+  }
+
+  function hideFiringFleetStrip() {
+    const strip = els.firingFleetStrip;
+    if (!strip) return;
+    strip.classList.remove(
+      'firing-fleet-strip--visible',
+      'firing-fleet-strip--top',
+      'firing-fleet-strip--flipped'
+    );
+    strip.classList.add('hidden');
+    document.body.classList.remove('phase-barrage');
+  }
+
+  function markShipCardFired(shipId, firedSoFar, totalShells) {
+    if (els.firingFleetCounter) {
+      els.firingFleetCounter.textContent = `${firedSoFar} / ${totalShells} fired`;
+    }
+    if (!els.firingFleetShips || !shipId) return;
+
+    els.firingFleetShips.querySelectorAll('.firing-ship-card--active').forEach((el) => {
+      if (el.dataset.shipId !== shipId) el.classList.remove('firing-ship-card--active');
+    });
+
+    const card = els.firingFleetShips.querySelector(`.firing-ship-card[data-ship-id="${shipId}"]`);
+    if (!card) return;
+    const rem = Math.max(0, Number(card.dataset.remaining || '0') - 1);
+    card.dataset.remaining = String(rem);
+    const badge = card.querySelector('.firing-ship-ammo');
+    if (badge) badge.textContent = rem > 0 ? String(rem) : '✓';
+
+    card.classList.add('firing-ship-card--active');
+    card.classList.remove('firing-ship-card--recoil');
+    void card.offsetWidth;
+    card.classList.add('firing-ship-card--recoil');
+    if (rem === 0) {
+      setTimeout(() => {
+        card.classList.remove('firing-ship-card--active');
+        card.classList.add('firing-ship-card--spent');
+      }, 170);
+    }
+  }
+
+  function getShipStripLaunchPoint(shipId, fallbackOrigin, fromTop) {
+    const card =
+      els.firingFleetShips && shipId
+        ? els.firingFleetShips.querySelector(`.firing-ship-card[data-ship-id="${shipId}"]`)
+        : null;
+    if (!card) return { x: fallbackOrigin.originX, y: fallbackOrigin.originY };
+    const r = card.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) {
+      return { x: fallbackOrigin.originX, y: fallbackOrigin.originY };
+    }
+    return {
+      x: r.left + r.width * 0.52,
+      y: fromTop ? r.bottom - r.height * 0.25 : r.top + r.height * 0.3
+    };
+  }
+
   async function executeSalvo(explicitTargets) {
     const gen = matchGeneration;
     const salvo = game.beginSalvo(explicitTargets);
@@ -1340,17 +1453,28 @@
     clearAimCrosshairs();
     mobilePeekingOwnSea = false;
     renderAll();
+    renderFiringFleetStrip(salvo);
 
-    // Ensure mobile viewport layout has updated before measuring target cell rects
+    // Wait briefly for the Firing Fleet Strip slide-in / mobile bar swap to settle before measuring gun coordinates
+    await new Promise((r) => setTimeout(r, isMobilePortrait() ? 60 : 230));
+    if (gen !== matchGeneration) {
+      hideFiringFleetStrip();
+      return;
+    }
+
     const attackerId = salvo.attackerId;
     const defenderId = salvo.defenderId;
     const origin = computeCannonOrigin(attackerId, defenderId);
+    const firingFromTop = isMobilePortrait() && attackerId === 2;
 
     let measuredCellSize = 24;
     const animShots = salvo.shots.map((shot) => {
       const pt = getCellCenterPoint(defenderId, shot.row, shot.col);
       measuredCellSize = pt.cellSize;
+      const launchPt = getShipStripLaunchPoint(shot.shooterShipId, origin, firingFromTop);
       return {
+        originX: launchPt.x,
+        originY: launchPt.y,
         targetX: pt.x,
         targetY: pt.y,
         isHit: shot.isHit,
@@ -1365,7 +1489,15 @@
       cellSize: measuredCellSize,
       facingDir: origin.facingDir,
       neutralAngle: origin.neutralAngle,
+      hideCenterCannon: true,
       shots: animShots,
+      onShotLaunch(index) {
+        if (gen !== matchGeneration) return;
+        const shot = salvo.shots[index];
+        if (shot) {
+          markShipCardFired(shot.shooterShipId, index + 1, salvo.shots.length);
+        }
+      },
       onShotImpact(index) {
         if (gen !== matchGeneration) return;
         const resolved = game.resolveSalvoShot(index);
@@ -1391,6 +1523,7 @@
       }
     });
 
+    hideFiringFleetStrip();
     if (res.cancelled || gen !== matchGeneration) return;
 
     const outcome = game.completeSalvoTurn();
@@ -2126,17 +2259,24 @@
     window.addEventListener('resize', () => {
       syncViewportHeight();
       cannonFX.resize();
+      if (seaFX) seaFX.resize();
     });
     if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', syncViewportHeight);
+      window.visualViewport.addEventListener('resize', () => {
+        syncViewportHeight();
+        if (seaFX) seaFX.resize();
+      });
     }
     if (mobilePortraitMQ && typeof mobilePortraitMQ.addEventListener === 'function') {
       mobilePortraitMQ.addEventListener('change', () => {
         syncSetupCollapsibles();
         renderAll();
+        if (seaFX) seaFX.resize();
       });
     }
   }
+
+  let seaFX = null;
 
   /* ========================================================================
      6. Bootstrap & Offline PWA Service Worker Registration
@@ -2148,6 +2288,11 @@
     buildBoardDOM(1);
     buildBoardDOM(2);
     buildThemeControls();
+
+    if (SalvoSeaFX && typeof SalvoSeaFX.createSeaAmbientController === 'function') {
+      seaFX = SalvoSeaFX.createSeaAmbientController([els.seaFxCanvases[1], els.seaFxCanvases[2]]);
+      seaFX.start();
+    }
 
     // Restore shared theme & fleet era preferences without forcing localStorage write
     let savedTheme = 'classic';
