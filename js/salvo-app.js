@@ -5,7 +5,7 @@
     global.Battleship;
   const { PHASES } = SalvoState;
 
-  const APP_VERSION = '20261228.3';
+  const APP_VERSION = '20261228.4';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -37,7 +37,7 @@
   let selectedMode = 'pvp';
   let selectedDifficulty = 'medium';
   let selectedSalvoMode = 'weighted';
-  let selectedSalvoScale = 4;
+  let selectedSalvoScale = 2;
 
   let activeDraft = null;
   let focusedPlacedShipId = null;
@@ -1704,7 +1704,7 @@
     // Setup: Salvo Scale Pills (1..6)
     document.querySelectorAll('.scale-pill').forEach((btn) => {
       btn.addEventListener('click', () => {
-        selectedSalvoScale = Math.max(1, Math.min(6, Number(btn.dataset.scale) || 4));
+        selectedSalvoScale = Math.max(1, Math.min(6, Number(btn.dataset.scale) || 2));
         document.querySelectorAll('.scale-pill').forEach((b) => {
           const active = Number(b.dataset.scale) === selectedSalvoScale;
           b.classList.toggle('scale-pill--active', active);

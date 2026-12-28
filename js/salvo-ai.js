@@ -186,9 +186,10 @@
       ];
       const hitsShuffled = shuffle(info.unresolvedHits, rng);
       for (let i = 0; i < hitsShuffled.length && picked.length < budget; i++) {
+        if (rng() > 0.6) continue;
         const h = hitsShuffled[i];
         const neighbors = [];
-        for (let d = 0; d < dirs.length; d++) {
+        for (let d = 0; d < 4; d++) {
           const nr = h.row + dirs[d][0];
           const nc = h.col + dirs[d][1];
           if (Rules.isInBounds(nr, nc)) {
@@ -198,7 +199,7 @@
             }
           }
         }
-        const pickNeighbors = shuffle(neighbors, rng).slice(0, 2);
+        const pickNeighbors = shuffle(neighbors, rng).slice(0, 1);
         for (let j = 0; j < pickNeighbors.length && picked.length < budget; j++) {
           chosen[pickNeighbors[j].idx] = 1;
           picked.push({ row: pickNeighbors[j].row, col: pickNeighbors[j].col });
@@ -296,21 +297,33 @@
       }
     }
 
-    // 3. Stride-3 / parity hunt across remaining eligible cells with basic spacing
+    // 3. Checkerboard parity hunt across eligible cells (prioritizing center & salvo spacing)
     if (picked.length < budget) {
-      const phase = Math.floor(rng() * 3);
-      const strideCells = shuffle(
-        info.eligibleOpenCells.filter((c) => (c.row + c.col) % 3 === phase),
-        rng
-      );
+      const parity = Math.floor(rng() * 2);
       const parityCells = shuffle(
-        info.eligibleOpenCells.filter((c) => (c.row + c.col) % 2 === 0),
+        info.eligibleOpenCells.filter((c) => (c.row + c.col) % 2 === parity),
         rng
       );
       const restEligible = shuffle(info.eligibleOpenCells, rng);
       const fallbackAll = shuffle(info.openCells, rng);
 
-      const pools = [strideCells, parityCells, restEligible];
+      function hasCloseHuntPick(r, c) {
+        for (let i = 0; i < picked.length; i++) {
+          if (Math.abs(picked[i].row - r) <= 1 && Math.abs(picked[i].col - c) <= 1) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      // First pass: spaced parity sweep
+      for (let i = 0; i < parityCells.length && picked.length < budget; i++) {
+        if (!hasCloseHuntPick(parityCells[i].row, parityCells[i].col)) {
+          addCell(parityCells[i].row, parityCells[i].col);
+        }
+      }
+
+      const pools = [parityCells, restEligible];
       for (let p = 0; p < pools.length && picked.length < budget; p++) {
         const pool = pools[p];
         for (let i = 0; i < pool.length && picked.length < budget; i++) {
@@ -318,7 +331,7 @@
         }
       }
 
-      // Emergency fallback if blockedMask somehow left fewer cells than budget
+      // Emergency fallback if blockedMask left fewer cells than budget
       for (let i = 0; i < fallbackAll.length && picked.length < budget; i++) {
         const cell = fallbackAll[i];
         if (!chosen[cell.idx]) {

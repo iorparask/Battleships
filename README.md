@@ -6,7 +6,7 @@ Naval combat featuring two complete, isolated editions built with zero-dependenc
 - **Classic Battleships (`index.html`)**: Traditional 10×10 Hasbro rules (`A–J` × `1–10`, 5 ships, 17 squares), optional *Play again on Hit*, *No touching*, *Coin toss*, and *Confirm before firing*. Portrait mobile uses face-to-face stacked seas with automatic `180°` top-sea rotation.
 - **New Battleships — Amiga 20×20 Salvo (`salvo.html`)**: Inspired by Elite Systems' 1987 Commodore Amiga *Battle Ships*:
   - True **20×20 grid** (`A–T` × `1–20`, 400 squares) and **7-ship fleet (33 squares)** including non-linear shapes (`2×5` Carrier/Grand Flagship, `T-5` Submarine/Nautilus, `L-4` Assault Corvette/Galleon) and **diagonal placement** (`H`/`V`/`↘`/`↗`) for linear ships.
-  - **Custom Salvo Firepower** (scale `1–6`, default `4`) in **Ship-Class Weighted** mode (default: up to 24 shots, shrinking as each ship sinks) or **Uniform per Ship** mode.
+  - **Custom Salvo Firepower** (scale `1–6`, default `2`) in **Ship-Class Weighted** mode (default: up to 14 shots at scale 2, up to 24 at Amiga-max scale 4, shrinking as each ship sinks) or **Uniform per Ship** mode.
   - **Rapid-Fire Overlapping Barrage** animation, **zero-cheating 20×20 CPU AI** (Easy / Medium / Hard with probability heatmap & spatial salvo spreading), and **Portrait Mobile Single-Sea + `👁 Peek My Sea`** toggle.
 
 ## Play Immediately
