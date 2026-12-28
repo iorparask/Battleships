@@ -5,7 +5,7 @@
     global.Battleship;
   const { PHASES } = SalvoState;
 
-  const APP_VERSION = '20261228.5';
+  const APP_VERSION = '20261228.6';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 

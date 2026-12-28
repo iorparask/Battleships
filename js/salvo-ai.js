@@ -24,7 +24,8 @@
   }
 
   /**
-   * Builds strictly public board masks from CPU observation (zero access to shipGrid).
+   * Builds strictly public board masks & 8-connected unresolved-hit components
+   * from CPU observation (zero access to shipGrid).
    */
   function analyzeObservation(obs) {
     const shots = obs.shotsReceived;
@@ -89,13 +90,78 @@
       }
     }
 
+    // Partition unresolvedHits into 8-connected components (0-indexed: 0..K-1).
+    // Under !allowTouching, any legal placement that covers or touches ANY cell of
+    // component C MUST cover 100% of the hits in C (while allowing one ship to bridge
+    // two currently-disconnected hit components across open squares between them!).
+    const hitCompIdx = new Int16Array(TOTAL_CELLS).fill(-1);
+    const hitComponents = [];
+
+    for (let i = 0; i < unresolvedHits.length; i++) {
+      const start = unresolvedHits[i];
+      if (hitCompIdx[start.idx] !== -1) continue;
+      const cid = hitComponents.length;
+      const queue = [start];
+      const cells = [];
+      hitCompIdx[start.idx] = cid;
+
+      while (queue.length > 0) {
+        const cur = queue.shift();
+        cells.push(cur);
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (dr === 0 && dc === 0) continue;
+            const nr = cur.row + dr;
+            const nc = cur.col + dc;
+            if (!Rules.isInBounds(nr, nc)) continue;
+            const nIdx = idxOf(nr, nc);
+            if (hitMask[nIdx] && hitCompIdx[nIdx] === -1) {
+              hitCompIdx[nIdx] = cid;
+              queue.push({ row: nr, col: nc, idx: nIdx });
+            }
+          }
+        }
+      }
+
+      hitComponents.push({ id: cid, cells, size: cells.length });
+    }
+
+    // Bitmask of all components whose 8-neighborhood contains each board cell (supports up to 30 components)
+    const useBitmask = hitComponents.length <= 30;
+    const hitAdjBits = new Int32Array(TOTAL_CELLS);
+    const hitAdjAny = new Uint8Array(TOTAL_CELLS);
+    for (let cid = 0; cid < hitComponents.length; cid++) {
+      const bit = useBitmask ? 1 << cid : 0;
+      const cells = hitComponents[cid].cells;
+      for (let j = 0; j < cells.length; j++) {
+        const hr = cells[j].row;
+        const hc = cells[j].col;
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            const nr = hr + dr;
+            const nc = hc + dc;
+            if (!Rules.isInBounds(nr, nc)) continue;
+            const nIdx = idxOf(nr, nc);
+            hitAdjAny[nIdx] = 1;
+            if (useBitmask) hitAdjBits[nIdx] |= bit;
+          }
+        }
+      }
+    }
+
     const eligibleOpenCells = openCells.filter((c) => !blockedMask[c.idx]);
 
     return {
+      allowTouching,
       sunkMask,
       blockedMask,
       hitMask,
       openMask,
+      hitCompIdx,
+      hitComponents,
+      hitAdjBits,
+      hitAdjAny,
+      useBitmask,
       unresolvedHits,
       openCells,
       eligibleOpenCells
@@ -105,13 +171,33 @@
   /**
    * Computes exact 20x20 placement probability density maps across all surviving ship
    * classes and all legal rotations (linear H/V/D1/D2 + non-linear 2x5, T-5, L-4).
+   *
+   * Under !allowTouching (Amiga default), enforces exact Connected-Component propagation:
+   *  - Every unresolved-hit component touched (within 8-neighborhood) by placement P
+   *    MUST be 100% covered by P.
+   *  - One ship MAY bridge multiple disconnected components (e.g., two non-adjacent hits
+   *    on the same Battleship or Carrier), receiving exponential multi-hit weight!
+   *  - Impossible H/V ghost placements on confirmed diagonals receive strictly ZERO weight.
    */
   function computeProbabilityMap(obs, analysis) {
     const info = analysis || analyzeObservation(obs);
-    const { blockedMask, hitMask, openMask } = info;
+    const {
+      allowTouching,
+      blockedMask,
+      hitMask,
+      openMask,
+      hitCompIdx,
+      hitComponents,
+      hitAdjBits,
+      useBitmask
+    } = info;
     const targetHeat = new Float64Array(TOTAL_CELLS);
     const huntHeat = new Float64Array(TOTAL_CELLS);
     const remainingIds = obs.remainingShipIds || [];
+
+    const compCount = hitComponents.length;
+    const compTargetMaps = Array.from({ length: compCount }, () => new Float64Array(TOTAL_CELLS));
+    const coveredCounts = new Int16Array(Math.max(1, compCount));
 
     for (let si = 0; si < remainingIds.length; si++) {
       const shipId = remainingIds[si];
@@ -131,6 +217,8 @@
           for (let c = 0; c <= maxC; c++) {
             let valid = true;
             let hitOverlap = 0;
+            let touchedMask = 0;
+            let coveredMask = 0;
 
             for (let k = 0; k < cellLen; k++) {
               const idx = (r + offsets[k].dr) * SIZE + (c + offsets[k].dc);
@@ -140,22 +228,62 @@
               }
               if (hitMask[idx]) {
                 hitOverlap++;
+                const cid = hitCompIdx[idx];
+                if (useBitmask && cid >= 0) {
+                  coveredCounts[cid]++;
+                  coveredMask |= 1 << cid;
+                }
+              }
+              if (!allowTouching && useBitmask) {
+                touchedMask |= hitAdjBits[idx];
+              }
+            }
+
+            // Verify exact component coverage under !allowTouching & reset scratch counts
+            if (valid && !allowTouching && useBitmask && touchedMask !== 0) {
+              let m = touchedMask;
+              while (m !== 0) {
+                const lsb = m & -m;
+                const cid = 31 - Math.clz32(lsb);
+                if (coveredCounts[cid] !== hitComponents[cid].size) {
+                  valid = false;
+                  break;
+                }
+                m ^= lsb;
+              }
+            }
+
+            // Clean up coveredCounts for any covered components (O(covered))
+            if (coveredMask !== 0) {
+              let m = coveredMask;
+              while (m !== 0) {
+                const lsb = m & -m;
+                const cid = 31 - Math.clz32(lsb);
+                coveredCounts[cid] = 0;
+                m ^= lsb;
               }
             }
 
             if (!valid) continue;
 
             if (hitOverlap > 0) {
-              // Exponentially reward placements matching multiple unresolved hits
-              const bonus = Math.pow(12, Math.min(hitOverlap, 5));
+              const bonus = Math.pow(allowTouching ? 16 : 12, Math.min(hitOverlap, 5));
               for (let k = 0; k < cellLen; k++) {
                 const idx = (r + offsets[k].dr) * SIZE + (c + offsets[k].dc);
                 if (openMask[idx]) {
                   targetHeat[idx] += bonus;
+                  if (useBitmask && coveredMask !== 0) {
+                    let m = coveredMask;
+                    while (m !== 0) {
+                      const lsb = m & -m;
+                      const cid = 31 - Math.clz32(lsb);
+                      compTargetMaps[cid][idx] += bonus;
+                      m ^= lsb;
+                    }
+                  }
                 }
               }
             } else {
-              // Baseline hunt density for open water sweep
               for (let k = 0; k < cellLen; k++) {
                 const idx = (r + offsets[k].dr) * SIZE + (c + offsets[k].dc);
                 if (openMask[idx]) {
@@ -168,12 +296,34 @@
       }
     }
 
-    return { targetHeat, huntHeat };
+    // Prune low-probability far-tail cells within each hit component (e.g., distant 2x5
+    // extensions 3 cells sideways before confirming whether a 2-hit diagonal is a Carrier)
+    const prunedTargetHeat = new Float64Array(TOTAL_CELLS);
+    let usedComponentPruning = false;
+    for (let cid = 0; cid < compCount; cid++) {
+      const cmap = compTargetMaps[cid];
+      let peak = 0;
+      for (let i = 0; i < TOTAL_CELLS; i++) {
+        if (cmap[i] > peak) peak = cmap[i];
+      }
+      if (peak <= 0) continue;
+      usedComponentPruning = true;
+      const minKeep = peak * 0.2;
+      for (let i = 0; i < TOTAL_CELLS; i++) {
+        if (cmap[i] >= minKeep) {
+          prunedTargetHeat[i] += cmap[i];
+        }
+      }
+    }
+
+    const finalTargetHeat = usedComponentPruning ? prunedTargetHeat : targetHeat;
+
+    return { targetHeat: finalTargetHeat, rawTargetHeat: targetHeat, huntHeat };
   }
 
   /**
-   * Easy AI: random probing around unresolved hits (up to 2 neighbors per hit),
-   * filling the rest of the salvo uniformly from open cells.
+   * Easy AI: casual random probing around unresolved hits, filling the rest
+   * of the salvo uniformly from open cells.
    */
   function chooseEasySalvo(info, budget, rng) {
     const picked = [];
@@ -221,24 +371,35 @@
   }
 
   /**
-   * Medium AI: detects aligned hit runs across all 4 axes (H, V, D1, D2),
-   * probes 8-neighbors of hits, and sweeps open water with stride-3 spacing
-   * while respecting no-touching exclusion zones around sunk ships.
+   * Medium AI: detects aligned hit runs across all 4 axes (H, V, D1, D2) and
+   * commits strictly to extending open run ends (avoiding wasteful H/V shots on
+   * confirmed diagonal runs unless both ends are blocked), probes neighbors of
+   * isolated hits, and sweeps open water with spaced checkerboard parity.
    */
   function chooseMediumSalvo(info, budget, rng) {
     const picked = [];
     const chosen = new Uint8Array(TOTAL_CELLS);
 
-    function addCell(r, c) {
-      if (picked.length >= budget) return;
-      if (!Rules.isInBounds(r, c)) return;
+    function isEligibleOpen(r, c) {
+      if (!Rules.isInBounds(r, c)) return false;
       const idx = idxOf(r, c);
-      if (!info.openMask[idx] || info.blockedMask[idx] || chosen[idx]) return;
-      chosen[idx] = 1;
-      picked.push({ row: r, col: c });
+      return Boolean(info.openMask[idx] && !info.blockedMask[idx]);
     }
 
-    // 1. Extend collinear runs of >= 2 unresolved hits along H, V, D1 (\), D2 (/)
+    function addCell(r, c) {
+      if (picked.length >= budget) return false;
+      if (!isEligibleOpen(r, c)) return false;
+      const idx = idxOf(r, c);
+      if (chosen[idx]) return false;
+      chosen[idx] = 1;
+      picked.push({ row: r, col: c });
+      return true;
+    }
+
+    // Track hits whose axis is already locked onto an open collinear run
+    const axisLockedHits = new Uint8Array(TOTAL_CELLS);
+
+    // 1. Detect & extend collinear runs of >= 2 unresolved hits along H, V, D1 (\), D2 (/)
     if (info.unresolvedHits.length >= 2) {
       const axes = [
         [0, 1],
@@ -252,22 +413,30 @@
         for (let a = 0; a < axes.length; a++) {
           const dr = axes[a][0];
           const dc = axes[a][1];
-          // Start only at the beginning of a run
           const pr = h.row - dr;
           const pc = h.col - dc;
           if (Rules.isInBounds(pr, pc) && info.hitMask[idxOf(pr, pc)]) continue;
 
-          let len = 1;
+          const runCells = [h.idx];
           let er = h.row + dr;
           let ec = h.col + dc;
           while (Rules.isInBounds(er, ec) && info.hitMask[idxOf(er, ec)]) {
-            len++;
+            runCells.push(idxOf(er, ec));
             er += dr;
             ec += dc;
           }
-          if (len >= 2) {
-            lineExt.push({ row: pr, col: pc, weight: len });
-            lineExt.push({ row: er, col: ec, weight: len });
+          if (runCells.length >= 2) {
+            const openBefore = isEligibleOpen(pr, pc);
+            const openAfter = isEligibleOpen(er, ec);
+            if (openBefore) lineExt.push({ row: pr, col: pc, weight: runCells.length });
+            if (openAfter) lineExt.push({ row: er, col: ec, weight: runCells.length });
+            // If at least one end of this aligned run is still open, lock all hits in this run
+            // so Step 2 does NOT spray wasted perpendicular H/V shots around a diagonal ship!
+            if (openBefore || openAfter) {
+              for (let k = 0; k < runCells.length; k++) {
+                axisLockedHits[runCells[k]] = 1;
+              }
+            }
           }
         }
       }
@@ -277,11 +446,12 @@
       }
     }
 
-    // 2. Probe orthogonal then diagonal neighbors of unresolved hits
-    if (info.unresolvedHits.length > 0 && picked.length < budget) {
+    // 2. Probe neighbors ONLY for isolated hits or runs whose ends are both blocked (e.g. T-5, L-4, 2x5)
+    const unlockedHits = info.unresolvedHits.filter((h) => !axisLockedHits[h.idx]);
+    if (unlockedHits.length > 0 && picked.length < budget) {
       const ortho = [[-1, 0], [1, 0], [0, -1], [0, 1]];
       const diag = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
-      const hits = shuffle(info.unresolvedHits, rng);
+      const hits = shuffle(unlockedHits, rng);
 
       for (let i = 0; i < hits.length && picked.length < budget; i++) {
         const dirs = shuffle(ortho, rng);
@@ -297,13 +467,18 @@
       }
     }
 
-    // 3. Checkerboard parity hunt across eligible cells (prioritizing center & salvo spacing)
+    // 3. Checkerboard parity hunt across eligible cells (prioritizing spacing and avoiding hit buffers)
     if (picked.length < budget) {
       const parity = Math.floor(rng() * 2);
+      const safeEligible = info.allowTouching
+        ? info.eligibleOpenCells
+        : info.eligibleOpenCells.filter((c) => info.hitAdjAny[c.idx] === 0);
+
       const parityCells = shuffle(
-        info.eligibleOpenCells.filter((c) => (c.row + c.col) % 2 === parity),
+        safeEligible.filter((c) => (c.row + c.col) % 2 === parity),
         rng
       );
+      const restSafe = shuffle(safeEligible, rng);
       const restEligible = shuffle(info.eligibleOpenCells, rng);
       const fallbackAll = shuffle(info.openCells, rng);
 
@@ -323,7 +498,7 @@
         }
       }
 
-      const pools = [parityCells, restEligible];
+      const pools = [parityCells, restSafe, restEligible];
       for (let p = 0; p < pools.length && picked.length < budget; p++) {
         const pool = pools[p];
         for (let i = 0; i < pool.length && picked.length < budget; i++) {
@@ -345,17 +520,15 @@
   }
 
   /**
-   * Hard AI: exact 20x20 probability density map across all surviving ships &
-   * rotations (including 2x5, T-5, L-4, and diagonals) combined with iterative
-   * spatial diversification so multi-shot salvos fan out cleanly across open water
-   * while concentrating surgical follow-ups on unresolved hits.
+   * Hard AI: exact 20x20 probability density map with Connected-Component constraint
+   * propagation across all surviving ships & rotations (2x5, T-5, L-4, H/V/D1/D2)
+   * combined with iterative spatial diversification across open water.
    */
   function chooseHardSalvo(obs, info, budget, rng) {
     const { targetHeat, huntHeat } = computeProbabilityMap(obs, info);
     const chosen = new Uint8Array(TOTAL_CELLS);
     const picked = [];
 
-    // Working copies we can iteratively dampen as each salvo shot is selected
     const workTarget = new Float64Array(targetHeat);
     const workHunt = new Float64Array(huntHeat);
 
@@ -364,13 +537,12 @@
       let bestCandidates = [];
       let pickedTargetMode = false;
 
-      // Prefer unresolved-hit target cells whenever meaningful target probability exists
+      // Prefer exact high-probability target cells for unresolved hit components
       for (let i = 0; i < info.eligibleOpenCells.length; i++) {
         const cell = info.eligibleOpenCells[i];
         if (chosen[cell.idx]) continue;
         const th = workTarget[cell.idx];
         if (th > 0.5) {
-          // Tie-break target cells using baseline hunt density too
           const score = th + workHunt[cell.idx] * 0.001;
           if (!pickedTargetMode || score > bestScore + 1e-9) {
             pickedTargetMode = true;
@@ -416,8 +588,6 @@
 
       // Apply spatial diversification so remaining salvo shots spread efficiently
       if (pickedTargetMode) {
-        // Mild local damping around a target shot so we probe distinct branches around a hit
-        // without wasting 15 shots blanketing a single isolated hit cell
         for (let dr = -1; dr <= 1; dr++) {
           for (let dc = -1; dc <= 1; dc++) {
             const nr = pick.row + dr;
@@ -430,7 +600,6 @@
           }
         }
       } else {
-        // Strong radar-net spreading in open water (radius-2 Chebyshev damping)
         for (let dr = -2; dr <= 2; dr++) {
           for (let dc = -2; dc <= 2; dc++) {
             const nr = pick.row + dr;
