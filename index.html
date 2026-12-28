@@ -136,7 +136,10 @@
           <p class="dock-eyebrow">SECRET DEPLOYMENT</p>
           <h2 class="dock-title" id="dock-player-title">Player 1 — Deploy Fleet</h2>
         </div>
-        <span class="dock-count" id="dock-placed-count">0 / 5 Placed</span>
+        <div class="dock-header-right">
+          <span class="dock-count" id="dock-placed-count">0 / 5 Placed</span>
+          <button id="btn-deploy-menu" class="btn btn-ghost btn-sm" type="button" title="Return to New Match setup">← Menu</button>
+        </div>
       </div>
 
       <p class="dock-hint dock-hint--desktop">
@@ -192,7 +195,7 @@
   <!-- Title / Match Setup Modal -->
   <div id="title-overlay" class="overlay">
     <div class="modal-card modal-title">
-      <span id="app-version" class="setup-version" title="Version (YYYYMMDD.changeset)">20261226.13</span>
+      <span id="app-version" class="setup-version" title="Version (YYYYMMDD.changeset)">20261228.1</span>
       <div class="title-crest">⚓</div>
       <h1 class="modal-heading">BATTLESHIPS</h1>
       <p class="modal-subtitle">Traditional 10×10 Two-Player Same-Laptop Edition</p>
@@ -319,9 +322,14 @@
       <p class="curtain-warning" id="curtain-warning">
         Make sure Player 2 cannot see the laptop screen before continuing.
       </p>
-      <button id="btn-curtain-ready" class="btn btn-primary btn-lg" type="button">
-        Reveal My Sea
-      </button>
+      <div class="curtain-actions">
+        <button id="btn-curtain-ready" class="btn btn-primary btn-lg" type="button">
+          Reveal My Sea
+        </button>
+        <button id="btn-curtain-menu" class="btn btn-ghost btn-sm" type="button">
+          ← Back to Match Setup
+        </button>
+      </div>
     </div>
   </div>
 

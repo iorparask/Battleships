@@ -4,7 +4,7 @@
   const { Rules, Placement, State, AI, ShipsSVG, Audio, CannonFX } = global.Battleship;
   const { PHASES } = State;
 
-  const APP_VERSION = '20261226.13';
+  const APP_VERSION = '20261228.1';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -132,6 +132,7 @@
     deployDock: document.getElementById('deploy-dock'),
     dockPlayerTitle: document.getElementById('dock-player-title'),
     dockPlacedCount: document.getElementById('dock-placed-count'),
+    btnDeployMenu: document.getElementById('btn-deploy-menu'),
     btnRotate: document.getElementById('btn-rotate'),
     rotateLabel: document.getElementById('rotate-label'),
     btnRandomize: document.getElementById('btn-randomize'),
@@ -179,6 +180,7 @@
     curtainHeading: document.getElementById('curtain-heading'),
     curtainWarning: document.getElementById('curtain-warning'),
     btnCurtainReady: document.getElementById('btn-curtain-ready'),
+    btnCurtainMenu: document.getElementById('btn-curtain-menu'),
 
     rulesModal: document.getElementById('rules-modal'),
     rulesActiveSummary: document.getElementById('rules-active-summary'),
@@ -1999,18 +2001,29 @@
     }
   });
 
-  els.btnNewGame.addEventListener('click', () => {
+  function openNewMatchMenu() {
     matchGeneration++;
     cancelCpuTurn();
     cannonFX.cancel();
     hideSunkPopup();
+    clearAimedTarget();
+    els.victoryModal.classList.add('hidden');
+    if (els.mobileMenuModal) els.mobileMenuModal.classList.add('hidden');
     lastTurnWasBonus = false;
     activeDraft = null;
+    focusedPlacedShipId = null;
+    dragShipId = null;
+    touchDrag = null;
+    dockTouchDrag = null;
     hoverCoord = null;
     game.returnToTitle();
     syncSetupCollapsibles();
     renderAll();
-  });
+  }
+
+  els.btnNewGame.addEventListener('click', openNewMatchMenu);
+  if (els.btnDeployMenu) els.btnDeployMenu.addEventListener('click', openNewMatchMenu);
+  if (els.btnCurtainMenu) els.btnCurtainMenu.addEventListener('click', openNewMatchMenu);
 
   els.btnInspectBoards.addEventListener('click', () => {
     els.victoryModal.classList.add('hidden');
@@ -2022,19 +2035,7 @@
     }
   });
 
-  els.btnPlayAgain.addEventListener('click', () => {
-    matchGeneration++;
-    cancelCpuTurn();
-    cannonFX.cancel();
-    hideSunkPopup();
-    lastTurnWasBonus = false;
-    els.victoryModal.classList.add('hidden');
-    activeDraft = null;
-    hoverCoord = null;
-    game.returnToTitle();
-    syncSetupCollapsibles();
-    renderAll();
-  });
+  els.btnPlayAgain.addEventListener('click', openNewMatchMenu);
 
   // Initialize boards and render initial state
   if (els.appVersion) {

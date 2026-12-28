@@ -28,10 +28,10 @@
 
   --panel-bg: linear-gradient(180deg, rgba(16, 40, 66, 0.94) 0%, rgba(10, 27, 46, 0.96) 100%);
   --panel-border: #254b72;
-  --panel-p1-bg: var(--panel-bg);
-  --panel-p1-border: var(--panel-border);
-  --panel-p2-bg: var(--panel-bg);
-  --panel-p2-border: var(--panel-border);
+  --panel-p1-bg: linear-gradient(180deg, rgba(16, 48, 84, 0.95) 0%, rgba(10, 30, 54, 0.97) 100%);
+  --panel-p1-border: #3b82c4;
+  --panel-p2-bg: linear-gradient(180deg, rgba(66, 22, 34, 0.95) 0%, rgba(42, 13, 22, 0.97) 100%);
+  --panel-p2-border: #c94a58;
   --panel-text: #edf4fb;
   --panel-muted: #9ab5cf;
 
@@ -189,10 +189,10 @@ body[data-theme="sky"] {
 
   --panel-bg: linear-gradient(180deg, #ffffff 0%, #eaf5ff 100%);
   --panel-border: #8ac2ea;
-  --panel-p1-bg: var(--panel-bg);
-  --panel-p1-border: var(--panel-border);
-  --panel-p2-bg: var(--panel-bg);
-  --panel-p2-border: var(--panel-border);
+  --panel-p1-bg: linear-gradient(180deg, #f2f9ff 0%, #dceeff 100%);
+  --panel-p1-border: #2b86d6;
+  --panel-p2-bg: linear-gradient(180deg, #fff5f5 0%, #fde2e4 100%);
+  --panel-p2-border: #d95360;
   --panel-text: #0f314f;
   --panel-muted: #426c8f;
 
@@ -267,10 +267,10 @@ body[data-theme="orange"] {
 
   --panel-bg: linear-gradient(180deg, rgba(56, 29, 13, 0.95) 0%, rgba(36, 18, 8, 0.97) 100%);
   --panel-border: #8c471b;
-  --panel-p1-bg: var(--panel-bg);
-  --panel-p1-border: var(--panel-border);
-  --panel-p2-bg: var(--panel-bg);
-  --panel-p2-border: var(--panel-border);
+  --panel-p1-bg: linear-gradient(180deg, rgba(24, 46, 62, 0.96) 0%, rgba(15, 30, 42, 0.98) 100%);
+  --panel-p1-border: #4b8fb3;
+  --panel-p2-bg: linear-gradient(180deg, rgba(78, 26, 18, 0.96) 0%, rgba(50, 15, 10, 0.98) 100%);
+  --panel-p2-border: #d95338;
   --panel-text: #fff4e8;
   --panel-muted: #dfaf87;
 
@@ -342,10 +342,10 @@ body[data-theme="green"] {
 
   --panel-bg: linear-gradient(180deg, rgba(16, 48, 38, 0.95) 0%, rgba(10, 30, 24, 0.97) 100%);
   --panel-border: #256e57;
-  --panel-p1-bg: var(--panel-bg);
-  --panel-p1-border: var(--panel-border);
-  --panel-p2-bg: var(--panel-bg);
-  --panel-p2-border: var(--panel-border);
+  --panel-p1-bg: linear-gradient(180deg, rgba(14, 48, 66, 0.96) 0%, rgba(9, 31, 44, 0.98) 100%);
+  --panel-p1-border: #3898c2;
+  --panel-p2-bg: linear-gradient(180deg, rgba(64, 24, 28, 0.96) 0%, rgba(40, 14, 17, 0.98) 100%);
+  --panel-p2-border: #cf5560;
   --panel-text: #ecfdf5;
   --panel-muted: #93ccb8;
 
@@ -417,10 +417,10 @@ body[data-theme="grey"] {
 
   --panel-bg: linear-gradient(180deg, #2d343d 0%, #20252c 100%);
   --panel-border: #55606e;
-  --panel-p1-bg: var(--panel-bg);
-  --panel-p1-border: var(--panel-border);
-  --panel-p2-bg: var(--panel-bg);
-  --panel-p2-border: var(--panel-border);
+  --panel-p1-bg: linear-gradient(180deg, #293645 0%, #1d2632 100%);
+  --panel-p1-border: #5a87b8;
+  --panel-p2-bg: linear-gradient(180deg, #3e2b30 0%, #2b1d21 100%);
+  --panel-p2-border: #c25b65;
   --panel-text: #f1f5f9;
   --panel-muted: #b0bac5;
 
@@ -492,10 +492,10 @@ body[data-theme="beige"] {
 
   --panel-bg: linear-gradient(180deg, #faf5eb 0%, #ede2ce 100%);
   --panel-border: #c5b18f;
-  --panel-p1-bg: var(--panel-bg);
-  --panel-p1-border: var(--panel-border);
-  --panel-p2-bg: var(--panel-bg);
-  --panel-p2-border: var(--panel-border);
+  --panel-p1-bg: linear-gradient(180deg, #f3f6f8 0%, #dde7f0 100%);
+  --panel-p1-border: #3d6d96;
+  --panel-p2-bg: linear-gradient(180deg, #faf2ef 0%, #eedbd4 100%);
+  --panel-p2-border: #b84a3e;
   --panel-text: #2e2419;
   --panel-muted: #6e5b44;
 
@@ -570,10 +570,10 @@ body[data-theme="white"] {
 
   --panel-bg: linear-gradient(180deg, #ffffff 0%, #f7f9fc 100%);
   --panel-border: #cfd9e4;
-  --panel-p1-bg: var(--panel-bg);
-  --panel-p1-border: var(--panel-border);
-  --panel-p2-bg: var(--panel-bg);
-  --panel-p2-border: var(--panel-border);
+  --panel-p1-bg: linear-gradient(180deg, #ffffff 0%, #eef5fc 100%);
+  --panel-p1-border: #2f78c4;
+  --panel-p2-bg: linear-gradient(180deg, #ffffff 0%, #fdf0f1 100%);
+  --panel-p2-border: #d64550;
   --panel-text: #162638;
   --panel-muted: #5a6d82;
 
@@ -1199,7 +1199,7 @@ kbd {
   padding: clamp(12px, 1.4vh, 20px) clamp(14px, 1.4vw, 24px) clamp(10px, 1.2vh, 18px);
   border-radius: 16px;
   background: var(--panel-bg);
-  border: 2px solid var(--panel-border);
+  border: 3px solid var(--panel-border);
   color: var(--panel-text);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
   transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.12s ease, background 0.25s ease;
@@ -1215,11 +1215,14 @@ kbd {
   border-color: var(--panel-p2-border);
 }
 
+/* Preserve each player's blue/red sea border while adding a glowing outer brass focus ring on the active target */
 .sea-panel--targetable,
 #sea-panel-1.sea-panel--targetable,
 #sea-panel-2.sea-panel--targetable {
-  border-color: var(--brass);
-  box-shadow: 0 0 0 3px var(--brass-glow), 0 14px 34px rgba(0, 0, 0, 0.38);
+  box-shadow:
+    0 0 0 2.5px var(--brass),
+    0 0 18px var(--brass-glow),
+    0 14px 34px rgba(0, 0, 0, 0.38);
 }
 
 .sea-panel--shooter {
@@ -1741,9 +1744,16 @@ body.phase-deploy .fleet-sidebar {
 
 .dock-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+}
+
+.dock-header-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
 }
 
 .dock-eyebrow {
@@ -2134,6 +2144,13 @@ body[data-theme="white"] .history-pill--hit {
   font-size: clamp(15px, 1.15vw, 19px);
   line-height: 1.55;
   color: var(--curtain-warning);
+}
+
+.curtain-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
 }
 
 .modal-card {
