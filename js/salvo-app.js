@@ -5,7 +5,7 @@
     global.Battleship;
   const { PHASES } = SalvoState;
 
-  const APP_VERSION = '20261228.2';
+  const APP_VERSION = '20261228.3';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -773,7 +773,7 @@
       els.mobilePlotPill.textContent = `${done}/${total}`;
       els.mobilePlotPill.classList.remove('salvo-plot-pill--ready');
     } else {
-      els.salvoPlotPill.textContent = `Targets: ${queued} / ${budget}`;
+      els.salvoPlotPill.textContent = `${queued} / ${budget}`;
       els.salvoPlotPill.classList.toggle('salvo-plot-pill--ready', ready);
       els.mobilePlotPill.textContent = `${queued}/${budget}`;
       els.mobilePlotPill.classList.toggle('salvo-plot-pill--ready', ready);
@@ -901,11 +901,11 @@
           els.seaPanels[activeId].classList.add('sea-panel--shooter');
           els.seaBadges[activeId].textContent = 'SALVO READY';
           els.seaBadges[defenderId].textContent = 'PLOT TARGETS';
-          els.turnBadge.textContent = `${game.state.players[activeId].name.toUpperCase()}'S SALVO`;
+          els.turnBadge.textContent = `${game.state.players[activeId].name.toUpperCase()}`;
           els.turnInstruction.textContent =
             queued >= budget
-              ? `All ${budget} targets locked — click 🔥 FIRE SALVO!`
-              : `Plot ${budget - queued} more shot${budget - queued === 1 ? '' : 's'} on ${game.state.players[defenderId].name}'s Sea`;
+              ? `Salvo locked — ready to fire!`
+              : `Plot ${budget - queued} more on ${game.state.players[defenderId].name}`;
         } else {
           els.seaPanels[activeId].classList.add('sea-panel--shooter');
           els.seaBadges[activeId].textContent = 'PLOTTING…';
