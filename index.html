@@ -195,12 +195,16 @@
   <!-- Title / Match Setup Modal -->
   <div id="title-overlay" class="overlay">
     <div class="modal-card modal-title">
-      <span id="app-version" class="setup-version" title="Version (YYYYMMDD.changeset)">20261228.1</span>
+      <span id="app-version" class="setup-version" title="Version (YYYYMMDD.changeset)">20261228.2</span>
       <div class="title-crest">⚓</div>
       <h1 class="modal-heading">BATTLESHIPS</h1>
       <p class="modal-subtitle">Traditional 10×10 Two-Player Same-Laptop Edition</p>
 
       <form id="setup-form" class="setup-form">
+        <div class="edition-switcher" role="navigation" aria-label="Game Edition">
+          <span class="edition-btn edition-btn--active" aria-current="page">⚓ Classic Battleships (10×10)</span>
+          <a href="salvo.html" class="edition-btn">💥 New Battleships (20×20 Salvo)</a>
+        </div>
         <div class="mode-selector" role="radiogroup" aria-label="Game mode">
           <button type="button" id="btn-mode-pvp" class="mode-btn mode-btn--active" data-mode="pvp" role="radio" aria-checked="true">
             👥 2 Players (Same Laptop)
@@ -396,6 +400,14 @@
       <div class="modal-top">
         <h2 id="mobile-menu-heading">Match Menu</h2>
         <button id="btn-close-mobile-menu" class="btn btn-ghost btn-sm" type="button" aria-label="Close menu">✕</button>
+      </div>
+
+      <div class="mobile-menu-section">
+        <span class="setup-theme-label">Switch Edition</span>
+        <div class="edition-switcher">
+          <span class="edition-btn edition-btn--active">⚓ Classic 10×10</span>
+          <a href="salvo.html" class="edition-btn">💥 Salvo 20×20</a>
+        </div>
       </div>
 
       <div class="mobile-menu-section">

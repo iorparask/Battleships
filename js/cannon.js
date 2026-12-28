@@ -1154,6 +1154,457 @@
       });
     }
 
+    /**
+     * Rapid-fire overlapping multi-shot barrage animation for New Battleships (20x20 Salvo).
+     * Emerges the cannon once, swivels and fires all queued shells with staggered launch
+     * intervals (~105-140ms), resolves each impact live via onShotImpact(index), and retracts.
+     */
+    function playSalvoAnimation(params) {
+      cancel();
+
+      const {
+        originX,
+        originY,
+        seaWidth,
+        cellSize,
+        facingDir,
+        neutralAngle,
+        shots,
+        staggerMs,
+        onShotImpact
+      } = params || {};
+
+      if (!Array.isArray(shots) || shots.length === 0) {
+        return Promise.resolve({ cancelled: false });
+      }
+
+      const baseSize = clamp(seaWidth * 0.34, 96, 250);
+      const fxScale = clamp(cellSize / 34, 0.58, 1.55);
+      const muzzleDist = (cannonStyle === 'modern' ? 90 : 78) * (baseSize / 150);
+      const defaultAngle =
+        typeof neutralAngle === 'number'
+          ? neutralAngle
+          : facingDir >= 0
+            ? 0
+            : Math.PI;
+
+      const count = shots.length;
+      const stagger =
+        typeof staggerMs === 'number'
+          ? staggerMs
+          : count >= 18
+            ? 105
+            : count >= 10
+              ? 118
+              : 140;
+      const flightDur = 540;
+      const T_EMERGE_END = 220;
+      const T_FIRST_LAUNCH = 260;
+
+      const plan = shots.map((s, idx) => {
+        const angle = Math.atan2(s.targetY - originY, s.targetX - originX);
+        const launchAt = T_FIRST_LAUNCH + idx * stagger;
+        return {
+          index: idx,
+          targetX: s.targetX,
+          targetY: s.targetY,
+          isHit: Boolean(s.isHit),
+          isSunk: Boolean(s.isSunk),
+          angle,
+          muzzleX: originX + Math.cos(angle) * muzzleDist,
+          muzzleY: originY + Math.sin(angle) * muzzleDist,
+          launchAt,
+          impactAt: launchAt + flightDur,
+          launched: false,
+          impacted: false,
+          lastTrailAt: 0
+        };
+      });
+
+      const lastLaunch = plan[plan.length - 1].launchAt;
+      const lastImpact = plan[plan.length - 1].impactAt;
+      const T_RETRACT_START = Math.max(lastLaunch + 220, lastImpact - 120);
+      const T_RETRACT_END = T_RETRACT_START + 230;
+      const T_DONE = Math.max(lastImpact + 380, T_RETRACT_END + 120);
+
+      const particles = [];
+      const rings = [];
+      let lastFireSfx = -999;
+      let lastHitSfx = -999;
+      let lastMissSfx = -999;
+      let lastLaunchElapsed = -999;
+
+      function spawnQuickMuzzle(shot) {
+        particles.push({
+          type: 'flash',
+          x: shot.muzzleX,
+          y: shot.muzzleY,
+          angle: shot.angle,
+          age: 0,
+          life: 105,
+          size: baseSize * 0.34
+        });
+
+        for (let i = 0; i < 5; i++) {
+          const spread = (Math.random() - 0.5) * 0.9;
+          const speed = (55 + Math.random() * 140) * fxScale;
+          const a = shot.angle + spread;
+          particles.push({
+            type: 'smoke',
+            x: shot.muzzleX + Math.cos(a) * 4 * fxScale,
+            y: shot.muzzleY + Math.sin(a) * 4 * fxScale,
+            vx: Math.cos(a) * speed,
+            vy: Math.sin(a) * speed - 12 * fxScale,
+            drag: 0.91,
+            gravity: -10 * fxScale,
+            r: (5 + Math.random() * 7) * fxScale,
+            grow: 14 * fxScale,
+            age: 0,
+            life: 280 + Math.random() * 180,
+            color: i % 2 === 0 ? '245, 238, 220' : '198, 206, 214',
+            alpha: 0.55
+          });
+        }
+      }
+
+      function spawnSalvoHit(shot) {
+        const sunk = shot.isSunk;
+        particles.push({
+          type: 'fireball',
+          x: shot.targetX,
+          y: shot.targetY,
+          age: 0,
+          life: sunk ? 380 : 250,
+          maxR: cellSize * (sunk ? 1.65 : 1.05)
+        });
+
+        rings.push({
+          x: shot.targetX,
+          y: shot.targetY,
+          r: cellSize * 0.2,
+          maxR: cellSize * (sunk ? 2.1 : 1.25),
+          age: 0,
+          life: sunk ? 440 : 300,
+          color: sunk ? '235, 68, 48' : '255, 168, 64',
+          lineWidth: sunk ? 4.2 : 2.8
+        });
+
+        const sparks = sunk ? 18 : 9;
+        for (let i = 0; i < sparks; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const speed = (65 + Math.random() * (sunk ? 195 : 135)) * fxScale;
+          particles.push({
+            type: 'spark',
+            x: shot.targetX,
+            y: shot.targetY,
+            vx: Math.cos(a) * speed,
+            vy: Math.sin(a) * speed - 35 * fxScale,
+            drag: 0.93,
+            gravity: 280 * fxScale,
+            r: (1.8 + Math.random() * 2.4) * fxScale,
+            age: 0,
+            life: 240 + Math.random() * 220,
+            color: i % 2 === 0 ? '#FFD452' : '#FF5A2E'
+          });
+        }
+      }
+
+      function spawnSalvoMiss(shot) {
+        rings.push({
+          x: shot.targetX,
+          y: shot.targetY,
+          r: cellSize * 0.14,
+          maxR: cellSize * 1.15,
+          age: 0,
+          life: 320,
+          color: '235, 248, 255',
+          lineWidth: 2.5
+        });
+
+        for (let i = 0; i < 8; i++) {
+          particles.push({
+            type: 'droplet',
+            x: shot.targetX + (Math.random() - 0.5) * 6,
+            y: shot.targetY + (Math.random() - 0.5) * 4,
+            vx: (Math.random() - 0.5) * 95 * fxScale,
+            vy: -(95 + Math.random() * 125) * fxScale,
+            drag: 0.97,
+            gravity: 460 * fxScale,
+            r: (1.8 + Math.random() * 2.4) * fxScale,
+            age: 0,
+            life: 240 + Math.random() * 160,
+            color: i % 3 === 0 ? '#FFFFFF' : '#BBE7FF'
+          });
+        }
+      }
+
+      return new Promise((resolve) => {
+        activeResolve = resolve;
+        const startTime = performance.now();
+        let prevTime = startTime;
+
+        function frame(now) {
+          const dt = Math.min(0.05, (now - prevTime) / 1000);
+          prevTime = now;
+          const elapsed = now - startTime;
+          const audio = AudioFX();
+
+          clear();
+
+          // 1. Trigger staggered launches and impacts
+          let activeShotIdx = 0;
+          for (let i = 0; i < plan.length; i++) {
+            const shot = plan[i];
+            if (elapsed >= shot.launchAt) {
+              activeShotIdx = i;
+            }
+            if (!shot.launched && elapsed >= shot.launchAt) {
+              shot.launched = true;
+              lastLaunchElapsed = elapsed;
+              spawnQuickMuzzle(shot);
+              if (audio && elapsed - lastFireSfx >= 165) {
+                lastFireSfx = elapsed;
+                audio.playCannonFire();
+              }
+            }
+            if (!shot.impacted && elapsed >= shot.impactAt) {
+              shot.impacted = true;
+              if (typeof onShotImpact === 'function') {
+                onShotImpact(shot.index);
+              }
+              if (shot.isHit) {
+                spawnSalvoHit(shot);
+                if (audio) {
+                  if (shot.isSunk) {
+                    audio.playSunk();
+                    lastHitSfx = elapsed;
+                  } else if (elapsed - lastHitSfx >= 95) {
+                    lastHitSfx = elapsed;
+                    audio.playHit();
+                  }
+                }
+              } else {
+                spawnSalvoMiss(shot);
+                if (audio && elapsed - lastMissSfx >= 110) {
+                  lastMissSfx = elapsed;
+                  audio.playMiss();
+                }
+              }
+            }
+          }
+
+          // 2. Smooth cannon emergence, swivel between targets, recoil, and retraction
+          let cannonScale = 1;
+          let emergeProgress = 1;
+          if (elapsed < T_EMERGE_END) {
+            emergeProgress = clamp(elapsed / T_EMERGE_END, 0, 1);
+            cannonScale = Math.max(0, easeOutBack(emergeProgress));
+          } else if (elapsed >= T_RETRACT_START) {
+            const rt = clamp((elapsed - T_RETRACT_START) / (T_RETRACT_END - T_RETRACT_START), 0, 1);
+            cannonScale = Math.max(0, 1 - easeInBack(rt));
+          }
+
+          let cannonAngle = plan[0].angle;
+          if (elapsed < plan[0].launchAt) {
+            const at = clamp(elapsed / Math.max(1, plan[0].launchAt), 0, 1);
+            cannonAngle = lerpAngle(defaultAngle, plan[0].angle, easeInOutCubic(at));
+          } else if (activeShotIdx + 1 < plan.length) {
+            const cur = plan[activeShotIdx];
+            const nxt = plan[activeShotIdx + 1];
+            const sw = clamp((elapsed - cur.launchAt) / Math.max(1, nxt.launchAt - cur.launchAt), 0, 1);
+            cannonAngle = lerpAngle(cur.angle, nxt.angle, easeInOutCubic(sw));
+          } else {
+            cannonAngle = plan[plan.length - 1].angle;
+          }
+
+          let recoilPx = 0;
+          const sinceFire = elapsed - lastLaunchElapsed;
+          if (sinceFire >= 0 && sinceFire < 110) {
+            const rt = sinceFire / 110;
+            recoilPx = rt < 0.25 ? lerp(0, 17, rt / 0.25) : lerp(17, 0, (rt - 0.25) / 0.75);
+          }
+
+          if (cannonScale > 0.01) {
+            drawCannon(originX, originY, cannonScale, cannonAngle, recoilPx, baseSize, emergeProgress);
+          }
+
+          // 3. Expanding impact rings
+          for (let i = rings.length - 1; i >= 0; i--) {
+            const ring = rings[i];
+            ring.age += dt * 1000;
+            if (ring.age < 0) continue;
+            if (ring.age >= ring.life) {
+              rings.splice(i, 1);
+              continue;
+            }
+            const p = ring.age / ring.life;
+            const curR = lerp(ring.r, ring.maxR, 1 - Math.pow(1 - p, 2));
+            ctx.beginPath();
+            ctx.arc(ring.x, ring.y, curR, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(${ring.color}, ${(1 - p) * 0.85})`;
+            ctx.lineWidth = ring.lineWidth * (1 - p * 0.55);
+            ctx.stroke();
+          }
+
+          // 4. All concurrently airborne shells in top-down perspective
+          const minBallR = clamp(cellSize * 0.22, 4.5, 12);
+          const maxBallR = clamp(cellSize * 0.62, 13, 36);
+
+          for (let i = 0; i < plan.length; i++) {
+            const shot = plan[i];
+            if (elapsed < shot.launchAt || elapsed >= shot.impactAt) continue;
+
+            const u = clamp((elapsed - shot.launchAt) / flightDur, 0, 1);
+            const heightFactor = 4 * u * (1 - u);
+            const ballX = lerp(shot.muzzleX, shot.targetX, u);
+            const ballY = lerp(shot.muzzleY, shot.targetY, u);
+
+            // Subtle target lock pulse on incoming square
+            drawTargetReticle(shot.targetX, shot.targetY, elapsed + i * 70, cellSize);
+
+            // Ground shadow
+            const shadowX = ballX + heightFactor * (18 * fxScale);
+            const shadowY = ballY + heightFactor * (24 * fxScale);
+            ctx.save();
+            ctx.translate(shadowX, shadowY);
+            ctx.beginPath();
+            ctx.ellipse(
+              0,
+              0,
+              lerp(5 * fxScale, 11 * fxScale, heightFactor),
+              lerp(3.5 * fxScale, 7.5 * fxScale, heightFactor),
+              shot.angle,
+              0,
+              Math.PI * 2
+            );
+            ctx.fillStyle = `rgba(3, 12, 24, ${lerp(0.45, 0.18, heightFactor)})`;
+            ctx.fill();
+            ctx.restore();
+
+            // Light contrail puff
+            if (elapsed - shot.lastTrailAt >= 52) {
+              shot.lastTrailAt = elapsed;
+              particles.push({
+                type: 'smoke',
+                x: ballX,
+                y: ballY,
+                vx: 0,
+                vy: 0,
+                drag: 0.92,
+                gravity: 0,
+                r: lerp(2.5 * fxScale, 5.5 * fxScale, heightFactor),
+                grow: 5 * fxScale,
+                age: 0,
+                life: 165,
+                color: cannonStyle === 'modern' ? '245, 232, 210' : '220, 228, 236',
+                alpha: 0.3
+              });
+            }
+
+            const ballRadius = lerp(minBallR, maxBallR, Math.pow(heightFactor, 0.9));
+            if (cannonStyle === 'modern') {
+              drawModernProjectile(ballX, ballY, shot.angle, ballRadius, heightFactor);
+            } else {
+              const ballGrad = ctx.createRadialGradient(
+                ballX - ballRadius * 0.32,
+                ballY - ballRadius * 0.32,
+                ballRadius * 0.1,
+                ballX,
+                ballY,
+                ballRadius
+              );
+              ballGrad.addColorStop(0, '#A5B1BD');
+              ballGrad.addColorStop(0.3, '#3E464F');
+              ballGrad.addColorStop(0.82, '#14191E');
+              ballGrad.addColorStop(1, '#07090B');
+              ctx.beginPath();
+              ctx.arc(ballX, ballY, ballRadius, 0, Math.PI * 2);
+              ctx.fillStyle = ballGrad;
+              ctx.fill();
+              ctx.strokeStyle = `rgba(255, 255, 255, ${lerp(0.18, 0.34, heightFactor)})`;
+              ctx.lineWidth = lerp(0.9, 1.7, heightFactor);
+              ctx.stroke();
+            }
+          }
+
+          // 5. Particles
+          for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.age += dt * 1000;
+            if (p.age >= p.life) {
+              particles.splice(i, 1);
+              continue;
+            }
+            const progress = p.age / p.life;
+
+            if (p.type === 'flash') {
+              ctx.save();
+              ctx.translate(p.x, p.y);
+              ctx.rotate(p.angle);
+              const s = p.size * (1 - progress * 0.35);
+              const grad = ctx.createRadialGradient(s * 0.35, 0, 2, s * 0.45, 0, s);
+              grad.addColorStop(0, `rgba(255, 255, 240, ${1 - progress})`);
+              grad.addColorStop(0.4, `rgba(255, 195, 70, ${(1 - progress) * 0.9})`);
+              grad.addColorStop(1, 'rgba(255, 90, 20, 0)');
+              ctx.fillStyle = grad;
+              ctx.beginPath();
+              ctx.ellipse(s * 0.42, 0, s * 0.9, s * 0.42, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            } else if (p.type === 'fireball') {
+              const curR = p.maxR * Math.sin(progress * Math.PI * 0.85);
+              const alpha = 1 - progress;
+              const grad = ctx.createRadialGradient(p.x, p.y, curR * 0.1, p.x, p.y, Math.max(1, curR));
+              grad.addColorStop(0, `rgba(255, 252, 220, ${alpha})`);
+              grad.addColorStop(0.38, `rgba(255, 165, 40, ${alpha * 0.92})`);
+              grad.addColorStop(0.75, `rgba(217, 43, 43, ${alpha * 0.7})`);
+              grad.addColorStop(1, 'rgba(140, 20, 15, 0)');
+              ctx.fillStyle = grad;
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, Math.max(1, curR), 0, Math.PI * 2);
+              ctx.fill();
+            } else if (p.type === 'smoke') {
+              p.vx *= Math.pow(p.drag, dt * 60);
+              p.vy = p.vy * Math.pow(p.drag, dt * 60) + p.gravity * dt;
+              p.x += p.vx * dt;
+              p.y += p.vy * dt;
+              const r = p.r + p.grow * progress;
+              const a = p.alpha * (1 - progress);
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+              ctx.fillStyle = `rgba(${p.color}, ${a})`;
+              ctx.fill();
+            } else if (p.type === 'spark' || p.type === 'droplet') {
+              p.vx *= Math.pow(p.drag, dt * 60);
+              p.vy += p.gravity * dt;
+              p.x += p.vx * dt;
+              p.y += p.vy * dt;
+              const alpha = 1 - progress;
+              ctx.save();
+              ctx.globalAlpha = alpha;
+              ctx.fillStyle = p.color;
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, p.r * (1 - progress * 0.45), 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+          }
+
+          if (elapsed < T_DONE || particles.length > 0 || rings.length > 0) {
+            rafId = global.requestAnimationFrame(frame);
+          } else {
+            rafId = null;
+            clear();
+            const res = activeResolve;
+            activeResolve = null;
+            if (res) res({ cancelled: false });
+          }
+        }
+
+        rafId = global.requestAnimationFrame(frame);
+      });
+    }
+
     return {
       resize,
       setCannonStyle,
@@ -1161,6 +1612,7 @@
       aimParkedAt,
       clearParked,
       playShotAnimation,
+      playSalvoAnimation,
       cancel
     };
   }

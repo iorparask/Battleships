@@ -1,0 +1,545 @@
+/* ==========================================================================
+   New Battleships — 20x20 Amiga Salvo Edition Overrides
+   Strictly scoped to body.edition-salvo so Classic 10x10 remains unaffected.
+   ========================================================================== */
+
+body.edition-salvo {
+  /* Desktop 20x20 dual-sea cell sizing (fits both 20x20 seas + sidebars without scroll) */
+  --cell-size: clamp(
+    18px,
+    min(
+      calc((93vw - 138px) / 42.6),
+      calc((89vh - 136px) / 20.8)
+    ),
+    42px
+  );
+  --header-size: clamp(16px, calc(var(--cell-size) * 0.72), 26px);
+  --fleet-rail-w: clamp(22px, calc(var(--cell-size) * 1.15), 40px);
+  --dock-ship-h: clamp(22px, calc(var(--cell-size) * 1.05), 34px);
+}
+
+/* ---------- Salvo Setup Controls ---------- */
+
+.salvo-mode-block,
+.salvo-scale-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.salvo-mode-btn {
+  appearance: none;
+  border: 2px solid var(--btn-ghost-border);
+  border-radius: 9px;
+  padding: 8px 10px;
+  background: var(--surface-inset);
+  color: var(--text-muted);
+  font-size: clamp(12.5px, 0.92vw, 14.5px);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.salvo-mode-btn:hover {
+  color: var(--text-main);
+  border-color: var(--brass);
+}
+
+.salvo-mode-btn--active {
+  background: var(--accent-soft);
+  border-color: var(--brass);
+  color: var(--text-main);
+}
+
+.salvo-scale-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.salvo-budget-badge {
+  font-size: clamp(11px, 0.82vw, 13px);
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--brass);
+  color: var(--accent-soft-text);
+}
+
+.salvo-scale-pills {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+
+.scale-pill {
+  appearance: none;
+  border: 2px solid var(--btn-ghost-border);
+  border-radius: 8px;
+  padding: 7px 0;
+  background: var(--surface-inset);
+  color: var(--text-muted);
+  font-size: clamp(13px, 1vw, 15.5px);
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+
+.scale-pill:hover {
+  border-color: var(--brass);
+  color: var(--text-main);
+  transform: translateY(-1px);
+}
+
+.scale-pill--active {
+  background: var(--brass);
+  border-color: #fff3c4;
+  color: var(--accent-badge-text);
+}
+
+/* ---------- Topbar Salvo Counter Pill ---------- */
+
+.salvo-turn-banner {
+  gap: 10px;
+}
+
+.salvo-plot-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: clamp(12px, 0.92vw, 14.5px);
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1.5px solid var(--brass);
+  color: var(--accent-soft-text);
+  white-space: nowrap;
+}
+
+.salvo-plot-pill--ready {
+  background: #16a34a;
+  border-color: #86efac;
+  color: #ffffff;
+}
+
+/* ---------- 20x20 Stage & Board Geometry ---------- */
+
+body.edition-salvo .stage {
+  gap: clamp(14px, 2vw, 38px);
+  padding: clamp(8px, 1.8vh, 22px) clamp(12px, 2.5vw, 48px);
+}
+
+body.edition-salvo .sea-panel {
+  gap: clamp(5px, 0.7vh, 10px);
+  padding: clamp(8px, 1vh, 14px) clamp(10px, 1vw, 16px) clamp(8px, 0.9vh, 14px);
+}
+
+body.edition-salvo .sea-title {
+  font-size: clamp(14px, calc(var(--cell-size) * 0.62), 21px);
+}
+
+body.edition-salvo .sea-role-badge {
+  font-size: clamp(9.5px, calc(var(--cell-size) * 0.36), 12.5px);
+  padding: 2px 8px;
+}
+
+body.edition-salvo .sea-counter {
+  font-size: clamp(11.5px, calc(var(--cell-size) * 0.45), 15.5px);
+}
+
+body.edition-salvo .col-headers {
+  grid-template-columns: var(--header-size) repeat(20, var(--cell-size));
+}
+
+body.edition-salvo .row-headers {
+  grid-template-rows: repeat(20, var(--cell-size));
+}
+
+body.edition-salvo .coord-label {
+  font-size: clamp(9px, calc(var(--cell-size) * 0.45), 14px);
+}
+
+body.edition-salvo .sea-grid-wrap {
+  width: calc(var(--cell-size) * 20);
+  height: calc(var(--cell-size) * 20);
+}
+
+body.edition-salvo .cells-layer {
+  grid-template-columns: repeat(20, 1fr);
+  grid-template-rows: repeat(20, 1fr);
+}
+
+body.edition-salvo .sea-cell:nth-child(10n) {
+  border-right: 1px solid var(--ocean-line);
+}
+
+body.edition-salvo .sea-cell:nth-child(n + 91) {
+  border-bottom: 1px solid var(--ocean-line);
+}
+
+body.edition-salvo .sea-cell:nth-child(20n) {
+  border-right: none;
+}
+
+body.edition-salvo .sea-cell:nth-child(n + 381) {
+  border-bottom: none;
+}
+
+/* Slightly subtler recessed holes so 400 cells stay crisp and airy */
+body.edition-salvo .sea-cell::after {
+  width: 24%;
+  height: 24%;
+}
+
+/* Subtle 5x5 quadrant guide lines for faster 20x20 coordinate scanning */
+body.edition-salvo .sea-cell.quad-right {
+  border-right: 1.5px solid rgba(255, 255, 255, 0.28);
+}
+
+body.edition-salvo .sea-cell.quad-bottom {
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.28);
+}
+
+body.edition-salvo .pegs-layer {
+  grid-template-columns: repeat(20, 1fr);
+  grid-template-rows: repeat(20, 1fr);
+}
+
+body.edition-salvo .peg {
+  width: 68%;
+  height: 68%;
+}
+
+body.edition-salvo .peg--hit,
+body.edition-salvo .peg--miss {
+  border-width: clamp(1.2px, calc(var(--cell-size) * 0.065), 2.5px);
+}
+
+/* ---------- Salvo Queued Target Plot Pins Layer ---------- */
+
+.plots-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.plot-pin {
+  position: absolute;
+  width: 5%;
+  height: 5%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: plot-pop 0.16s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+
+.plot-pin-badge {
+  width: 82%;
+  height: 82%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #fef08a 0%, #f59e0b 60%, #b45309 100%);
+  border: 1.5px solid #fffbeb;
+  color: #1c1917;
+  font-size: clamp(8px, calc(var(--cell-size) * 0.44), 13px);
+  font-weight: 900;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.85), 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+@keyframes plot-pop {
+  0% { transform: scale(1.6); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* ---------- 20x20 Ghost Cells & Non-Linear Sunk Flames ---------- */
+
+body.edition-salvo .ghost-cell {
+  width: 5%;
+  height: 5%;
+  border-width: 1.5px;
+}
+
+.ship-flames-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.flame-cell-abs {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+}
+
+.flame-cell-abs .flame-svg {
+  width: 105%;
+  height: 105%;
+  transform-origin: 50% 82%;
+  filter: drop-shadow(0 0 6px rgba(255, 130, 20, 0.92));
+  animation: flame-dance 0.6s ease-in-out infinite alternate;
+}
+
+.flame-cell-abs:nth-child(2n) .flame-svg {
+  animation-duration: 0.48s;
+  animation-delay: -0.2s;
+}
+
+.flame-cell-abs:nth-child(3n) .flame-svg {
+  animation-duration: 0.7s;
+  animation-delay: -0.35s;
+}
+
+/* ---------- 7-Ship Vertical Side Fleet Rail (Exact 20x20 Y-Axis Height) ---------- */
+
+body.edition-salvo .fleet-sidebar {
+  height: calc(var(--cell-size) * 20 + 4px);
+  margin-left: clamp(4px, calc(var(--cell-size) * 0.22), 8px);
+  gap: clamp(2px, calc(var(--cell-size) * 0.12), 5px);
+}
+
+body.edition-salvo .fleet-rail-item {
+  padding: 2px;
+}
+
+/* ---------- 7-Ship Deployment Dock (Desktop) ---------- */
+
+body.edition-salvo .deploy-dock {
+  width: clamp(350px, calc(var(--cell-size) * 20 + var(--header-size) + 28px), 640px);
+  padding: clamp(14px, 1.8vh, 24px) clamp(16px, 1.6vw, 26px);
+  gap: clamp(8px, 1.1vh, 14px);
+}
+
+body.edition-salvo .ship-dock-list {
+  gap: clamp(5px, 0.7vh, 9px);
+}
+
+body.edition-salvo .dock-ship-item {
+  padding: clamp(5px, 0.65vh, 9px) clamp(10px, 0.95vw, 15px);
+}
+
+body.edition-salvo .dock-ship-name {
+  font-size: clamp(13px, 1vw, 16px);
+}
+
+body.edition-salvo .dock-ship-size {
+  font-size: clamp(10.5px, 0.78vw, 12.5px);
+}
+
+body.edition-salvo .dock-ship-svg-box {
+  height: var(--dock-ship-h);
+  max-width: 145px;
+}
+
+/* ---------- Mobile Salvo Bar (hidden on desktop) ---------- */
+
+.mobile-salvo-bar {
+  display: none;
+}
+
+/* ==========================================================================
+   Mobile Portrait Mode — Single Full-Width 20x20 Active Sea + Quick Peek
+   Strictly scoped to portrait <= 900px so Desktop remains 100% unaffected.
+   ========================================================================== */
+@media (orientation: portrait) and (max-width: 900px) {
+  body.edition-salvo {
+    --cell-size: clamp(
+      13px,
+      min(
+        calc((100vw - 44px) / 22.1),
+        calc((var(--app-vh, 100dvh) - 152px) / 21.0)
+      ),
+      23px
+    );
+    --header-size: clamp(12px, calc(var(--cell-size) * 0.78), 16px);
+    --fleet-rail-w: clamp(16px, calc(var(--cell-size) * 1.05), 22px);
+    --dock-ship-h: 18px;
+  }
+
+  body.edition-salvo .stage {
+    justify-content: center;
+    gap: 8px;
+    padding:
+      max(6px, env(safe-area-inset-top))
+      4px
+      max(12px, calc(env(safe-area-inset-bottom) + 6px));
+  }
+
+  /* Single-sea visibility control: JS sets body.salvo-view-sea-1 or body.salvo-view-sea-2 */
+  body.edition-salvo.phase-battle.salvo-view-sea-1 #lane-2,
+  body.edition-salvo.phase-battle.salvo-view-sea-2 #lane-1 {
+    display: none;
+  }
+
+  body.edition-salvo.phase-battle #lane-1,
+  body.edition-salvo.phase-battle #lane-2 {
+    order: 1;
+  }
+
+  /* Mobile Salvo Command Bar sits cleanly below the active 20x20 sea */
+  body.edition-salvo.phase-battle #mobile-salvo-bar {
+    order: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: calc(var(--cell-size) * 20 + var(--header-size) + var(--fleet-rail-w) + 26px);
+    max-width: calc(100vw - 8px);
+    padding: 7px 9px;
+    border-radius: 12px;
+    background: var(--topbar-bg);
+    border: 1.5px solid var(--brass);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.38);
+    transition: transform 0.25s ease;
+    flex-shrink: 0;
+  }
+
+  .mobile-salvo-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .mobile-salvo-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .mobile-salvo-actions .btn {
+    flex: 1 1 0;
+    padding: 7px 6px;
+    font-size: 12px;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  #btn-mobile-clear {
+    flex: 0 0 auto;
+    min-width: 58px;
+  }
+
+  .mobile-salvo-actions .btn.hidden {
+    display: none;
+  }
+
+  /* In 2-player portrait tabletop mode, flip the entire stage 180deg for Player 2's turn */
+  body.edition-salvo.mode-pvp.phase-battle.turn-p2 #lane-1,
+  body.edition-salvo.mode-pvp.phase-battle.turn-p2 #lane-2 {
+    order: 2;
+  }
+
+  body.edition-salvo.mode-pvp.phase-battle.turn-p2 #mobile-salvo-bar {
+    order: 1;
+    transform: rotate(180deg);
+  }
+
+  /* Override Classic's unconditional #sea-panel-2 rotation; rotate active sea ONLY on P2's turn in PvP */
+  body.edition-salvo.mode-pvp.phase-battle #sea-panel-2 {
+    transform: none;
+  }
+
+  body.edition-salvo.mode-pvp.phase-battle.turn-p2 #sea-panel-1,
+  body.edition-salvo.mode-pvp.phase-battle.turn-p2 #sea-panel-2 {
+    transform: rotate(180deg);
+  }
+
+  /* Compact mobile sea panel sizing around 20x20 grid */
+  body.edition-salvo .sea-panel {
+    width: calc(var(--cell-size) * 20 + var(--header-size) + var(--fleet-rail-w) + 26px);
+    max-width: calc(100vw - 8px);
+    padding: 5px 6px 6px;
+    gap: 3px;
+  }
+
+  body.edition-salvo .sea-title {
+    font-size: 13px;
+  }
+
+  body.edition-salvo .sea-counter {
+    font-size: 10.5px;
+  }
+
+  body.edition-salvo .coord-label {
+    font-size: 8.5px;
+  }
+
+  body.edition-salvo .plot-pin-badge {
+    font-size: 8px;
+    border-width: 1px;
+  }
+
+  body.edition-salvo .ship-rotate-btn {
+    width: 24px;
+    height: 24px;
+    font-size: 14px;
+  }
+
+  /* Mobile Portrait Deployment (20x20 Sea on Top + Compact 7-Ship Dock on Bottom) */
+  body.edition-salvo.phase-deploy {
+    --cell-size: clamp(
+      12.5px,
+      min(
+        calc((100vw - 30px) / 21.6),
+        calc((var(--app-vh, 100dvh) * 0.50 - 28px) / 20.6)
+      ),
+      19px
+    );
+  }
+
+  body.edition-salvo.phase-deploy #mobile-salvo-bar {
+    display: none;
+  }
+
+  body.edition-salvo.phase-deploy .sea-panel {
+    width: calc(var(--cell-size) * 20 + var(--header-size) * 2 + 18px);
+  }
+
+  body.edition-salvo.phase-deploy .board-frame {
+    padding: 3px calc(var(--header-size) + 2px) 4px 2px;
+  }
+
+  body.edition-salvo.phase-deploy .deploy-dock {
+    width: calc(var(--cell-size) * 20 + var(--header-size) * 2 + 20px);
+    max-width: calc(100vw - 10px);
+    padding: 8px 9px;
+    gap: 6px;
+  }
+
+  body.edition-salvo.phase-deploy .ship-dock-list {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  body.edition-salvo.phase-deploy .dock-ship-item {
+    padding: 5px 5px;
+    row-gap: 1px;
+  }
+
+  body.edition-salvo.phase-deploy .dock-ship-name {
+    font-size: 10.5px;
+  }
+
+  body.edition-salvo.phase-deploy .dock-ship-size,
+  body.edition-salvo.phase-deploy .dock-ship-status {
+    font-size: 8.8px;
+  }
+
+  body.edition-salvo .salvo-scale-pills {
+    gap: 4px;
+  }
+
+  body.edition-salvo .scale-pill {
+    padding: 5px 0;
+    font-size: 12.5px;
+  }
+}

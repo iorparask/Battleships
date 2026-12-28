@@ -6,7 +6,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(ROOT, 'www');
 
-const FILES = ['index.html', 'manifest.json', 'sw.js'];
+const FILES = ['index.html', 'salvo.html', 'manifest.json', 'sw.js'];
 const DIRS = ['css', 'js', 'icons'];
 
 function copyRecursive(src, dest) {

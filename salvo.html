@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a1929" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>New Battleships — 20×20 Amiga Salvo Edition</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/salvo.css" />
+</head>
+<body class="edition-salvo">
+  <!-- Top Command Header (Desktop / Landscape) -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-emblem" aria-hidden="true">💥</span>
+      <div class="brand-text">
+        <span class="brand-title">BATTLESHIPS</span>
+        <span class="brand-sub">New Salvo 20×20</span>
+      </div>
+    </div>
+
+    <div id="turn-banner" class="turn-banner salvo-turn-banner" aria-live="polite">
+      <span id="turn-badge" class="turn-badge">READY</span>
+      <span id="turn-instruction" class="turn-instruction">Configure 20×20 salvo match</span>
+      <span id="salvo-plot-pill" class="salvo-plot-pill hidden">0 / 24</span>
+      <button id="btn-clear-salvo" class="btn btn-ghost btn-sm hidden" type="button">Clear</button>
+      <button id="btn-fire-salvo" class="btn btn-fire-confirm btn-sm hidden" type="button" disabled>🔥 FIRE SALVO</button>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="theme-picker-wrap">
+        <button id="btn-theme" class="btn btn-ghost" type="button" aria-haspopup="true" aria-expanded="false" title="Choose style and color palette">
+          🎨 <span id="theme-label">Classic Board</span>
+        </button>
+        <div id="theme-popover" class="theme-popover hidden" role="menu" aria-label="Style and color palettes">
+          <div class="theme-popover-title">Fleet &amp; Cannon Era</div>
+          <div class="cannon-style-row" role="radiogroup" aria-label="Fleet style">
+            <button type="button" class="cannon-opt-btn cannon-opt-btn--active" data-cannon="classic" role="radio" aria-checked="true">
+              ⛵ Classic
+            </button>
+            <button type="button" class="cannon-opt-btn" data-cannon="modern" role="radio" aria-checked="false">
+              🚢 Modern
+            </button>
+          </div>
+          <div class="theme-popover-divider"></div>
+          <div class="theme-popover-title">Color Palette</div>
+          <div id="theme-popover-list"></div>
+        </div>
+      </div>
+      <button id="btn-sound" class="btn btn-ghost" type="button" title="Toggle sound effects">
+        <span id="sound-icon">🔊</span> <span id="sound-label">SFX On</span>
+      </button>
+      <button id="btn-rules" class="btn btn-ghost" type="button">? Rules</button>
+      <button id="btn-new-game" class="btn btn-ghost" type="button">New Match</button>
+    </div>
+  </header>
+
+  <!-- Main 20x20 Dual-Sea Stage (Desktop side-by-side / Mobile portrait single-sea + Peek) -->
+  <main class="stage salvo-stage" id="main-stage">
+    <!-- Left Lane: Player 1's 20x20 Sea -->
+    <section class="lane" id="lane-1">
+      <article class="sea-panel salvo-sea-panel" id="sea-panel-1" data-player="1">
+        <div class="sea-panel-header">
+          <div class="sea-title-group">
+            <h2 class="sea-title" id="sea-title-1">Player 1's Sea</h2>
+            <span class="sea-role-badge" id="sea-badge-1">Left Sea</span>
+          </div>
+          <div class="sea-counter" id="sea-counter-1">7 / 7 • 24 shots</div>
+        </div>
+
+        <div class="board-frame salvo-board-frame">
+          <div class="col-headers salvo-col-headers" id="col-headers-1" aria-hidden="true"></div>
+          <div class="board-body">
+            <div class="row-headers salvo-row-headers" id="row-headers-1" aria-hidden="true"></div>
+            <div class="sea-grid-wrap salvo-grid-wrap" id="grid-wrap-1" data-player="1">
+              <div class="cells-layer salvo-cells-layer" id="cells-1" data-player="1" role="grid" aria-label="Player 1's 20 by 20 Sea"></div>
+              <div class="ships-layer" id="ships-1" aria-hidden="true"></div>
+              <div class="ghost-layer" id="ghost-1" aria-hidden="true"></div>
+              <div class="pegs-layer salvo-pegs-layer" id="pegs-1" aria-hidden="true"></div>
+              <div class="plots-layer" id="plots-1" aria-hidden="true"></div>
+            </div>
+            <div class="fleet-sidebar salvo-fleet-sidebar" id="fleet-strip-1" aria-label="Player 1 7-ship fleet status"></div>
+          </div>
+        </div>
+      </article>
+      <div class="dock-slot" id="dock-slot-left"></div>
+    </section>
+
+    <!-- Mobile Portrait Salvo Command Bar (hidden on desktop; rotates 180deg for P2 in 2-player mode) -->
+    <div id="mobile-salvo-bar" class="mobile-salvo-bar" aria-live="polite">
+      <div class="mobile-salvo-top">
+        <div class="mobile-turn-group">
+          <span id="mobile-turn-badge" class="turn-badge">READY</span>
+          <span id="mobile-turn-text" class="mobile-turn-text">Plot your salvo</span>
+        </div>
+        <span id="mobile-plot-pill" class="salvo-plot-pill">0 / 24</span>
+        <button id="btn-mobile-menu" class="btn btn-ghost btn-sm" type="button" aria-label="Open menu">☰</button>
+      </div>
+      <div class="mobile-salvo-actions">
+        <button id="btn-mobile-peek" class="btn btn-secondary btn-sm" type="button">👁 Peek My Sea</button>
+        <button id="btn-mobile-clear" class="btn btn-ghost btn-sm" type="button">Clear</button>
+        <button id="btn-mobile-fire" class="btn btn-fire-confirm btn-sm" type="button" disabled>🔥 FIRE</button>
+        <button id="btn-mobile-victory" class="btn btn-accent btn-sm hidden" type="button">🏆 Stats</button>
+      </div>
+    </div>
+
+    <!-- Right Lane: Player 2's 20x20 Sea -->
+    <section class="lane" id="lane-2">
+      <article class="sea-panel salvo-sea-panel" id="sea-panel-2" data-player="2">
+        <div class="sea-panel-header">
+          <div class="sea-title-group">
+            <h2 class="sea-title" id="sea-title-2">Player 2's Sea</h2>
+            <span class="sea-role-badge" id="sea-badge-2">Right Sea</span>
+          </div>
+          <div class="sea-counter" id="sea-counter-2">7 / 7 • 24 shots</div>
+        </div>
+
+        <div class="board-frame salvo-board-frame">
+          <div class="col-headers salvo-col-headers" id="col-headers-2" aria-hidden="true"></div>
+          <div class="board-body">
+            <div class="row-headers salvo-row-headers" id="row-headers-2" aria-hidden="true"></div>
+            <div class="sea-grid-wrap salvo-grid-wrap" id="grid-wrap-2" data-player="2">
+              <div class="cells-layer salvo-cells-layer" id="cells-2" data-player="2" role="grid" aria-label="Player 2's 20 by 20 Sea"></div>
+              <div class="ships-layer" id="ships-2" aria-hidden="true"></div>
+              <div class="ghost-layer" id="ghost-2" aria-hidden="true"></div>
+              <div class="pegs-layer salvo-pegs-layer" id="pegs-2" aria-hidden="true"></div>
+              <div class="plots-layer" id="plots-2" aria-hidden="true"></div>
+            </div>
+            <div class="fleet-sidebar salvo-fleet-sidebar" id="fleet-strip-2" aria-label="Player 2 7-ship fleet status"></div>
+          </div>
+        </div>
+      </article>
+      <div class="dock-slot" id="dock-slot-right"></div>
+    </section>
+
+    <!-- Shared 7-Ship Deployment Dock -->
+    <aside class="deploy-dock salvo-deploy-dock hidden" id="deploy-dock" aria-label="20x20 Fleet Deployment Controls">
+      <div class="dock-header">
+        <div>
+          <p class="dock-eyebrow">20×20 SECRET DEPLOYMENT</p>
+          <h2 class="dock-title" id="dock-player-title">Player 1 — Deploy Fleet</h2>
+        </div>
+        <div class="dock-header-right">
+          <span class="dock-count" id="dock-placed-count">0 / 7 Placed</span>
+          <button id="btn-deploy-menu" class="btn btn-ghost btn-sm" type="button" title="Return to Match Setup">← Menu</button>
+        </div>
+      </div>
+
+      <p class="dock-hint dock-hint--desktop">
+        Click or drag ships onto your 20×20 sea. Press <kbd>R</kbd> or <strong>right-click</strong> to cycle rotations (<kbd>H</kbd>/<kbd>V</kbd>/<kbd>D</kbd> for linear diagonals). Non-linear ships rotate in 90° steps.
+      </p>
+      <p class="dock-hint dock-hint--mobile">
+        Drag ships to move • Tap <strong>↻</strong> on a ship to rotate (incl. diagonals)
+      </p>
+
+      <div class="dock-controls-row">
+        <button id="btn-rotate" class="btn btn-secondary" type="button">
+          ↻ <span class="rotate-prefix">Rotate: </span><strong id="rotate-label">Horizontal</strong> <kbd>R</kbd>
+        </button>
+        <button id="btn-randomize" class="btn btn-accent" type="button">
+          🎲 Randomize<span class="randomize-suffix"> (CPU)</span>
+        </button>
+        <button id="btn-clear" class="btn btn-ghost" type="button">Clear</button>
+      </div>
+
+      <div class="ship-dock-list salvo-ship-dock-list" id="ship-dock-list"></div>
+
+      <div class="dock-footer">
+        <div class="dock-rule-note" id="dock-rule-note">Amiga rule: 1-square water gap around all ships (diagonals cannot cross).</div>
+        <button id="btn-confirm-fleet" class="btn btn-primary btn-lg" type="button" disabled>
+          Confirm Fleet &amp; Hide Ships →
+        </button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Bottom Battle Ticker (Desktop) -->
+  <footer class="battle-ticker" id="battle-ticker">
+    <div class="ticker-latest" id="ticker-latest">
+      <span class="ticker-tag">SALVO</span>
+      <span id="ticker-message">Welcome to New Battleships 20×20! Deploy both 7-ship fleets to begin the barrage.</span>
+    </div>
+    <div class="ticker-history" id="ticker-history" aria-label="Recent salvos"></div>
+    <button id="btn-show-victory" class="btn btn-accent btn-sm hidden" type="button">Show Match Results</button>
+  </footer>
+
+  <!-- Sunk / Salvo Summary Popup -->
+  <div id="sunk-popup" class="sunk-popup hidden" role="status" aria-live="assertive">
+    <div class="sunk-popup-flame" aria-hidden="true">🔥</div>
+    <div class="sunk-popup-body">
+      <div id="sunk-popup-eyebrow" class="sunk-popup-eyebrow">BARRAGE HIT — SHIP DESTROYED</div>
+      <div id="sunk-popup-title" class="sunk-popup-title">Grand Flagship Sunk!</div>
+      <div id="sunk-popup-sub" class="sunk-popup-sub">Enemy salvo firepower reduced</div>
+      <div id="sunk-popup-ship" class="sunk-popup-ship" aria-hidden="true"></div>
+    </div>
+    <button id="btn-close-sunk-popup" class="sunk-popup-close" type="button" aria-label="Dismiss popup">✕</button>
+  </div>
+
+  <!-- Title / Match Setup Modal -->
+  <div id="title-overlay" class="overlay">
+    <div class="modal-card modal-title">
+      <span id="app-version" class="setup-version" title="Version (YYYYMMDD.changeset)">20261228.2</span>
+      <div class="title-crest">💥</div>
+      <h1 class="modal-heading">NEW BATTLESHIPS</h1>
+      <p class="modal-subtitle">20×20 Amiga-Style Salvo Naval Combat (7 Ships • Non-Linear &amp; Diagonals)</p>
+
+      <form id="setup-form" class="setup-form">
+        <!-- Top-Level Game Edition Switcher -->
+        <div class="edition-switcher" role="navigation" aria-label="Game Edition">
+          <a href="index.html" class="edition-btn">⚓ Classic Battleships (10×10)</a>
+          <span class="edition-btn edition-btn--active" aria-current="page">💥 New Battleships (20×20 Salvo)</span>
+        </div>
+
+        <div class="mode-selector" role="radiogroup" aria-label="Game mode">
+          <button type="button" id="btn-mode-pvp" class="mode-btn mode-btn--active" data-mode="pvp" role="radio" aria-checked="true">
+            👥 2 Players (Same Device)
+          </button>
+          <button type="button" id="btn-mode-cpu" class="mode-btn" data-mode="cpu" role="radio" aria-checked="false">
+            🤖 1 Player vs CPU
+          </button>
+        </div>
+
+        <div id="cpu-difficulty-section" class="difficulty-picker hidden">
+          <span class="setup-theme-label">CPU Salvo AI Difficulty</span>
+          <div class="difficulty-grid" role="radiogroup" aria-label="CPU difficulty">
+            <button type="button" class="diff-btn" data-diff="easy" role="radio" aria-checked="false">
+              <strong>Easy</strong>
+              <small>Random probes &amp; sweep</small>
+            </button>
+            <button type="button" class="diff-btn diff-btn--active" data-diff="medium" role="radio" aria-checked="true">
+              <strong>Medium</strong>
+              <small>4-axis lock &amp; stride hunt</small>
+            </button>
+            <button type="button" class="diff-btn" data-diff="hard" role="radio" aria-checked="false">
+              <strong>Hard</strong>
+              <small>20×20 heatmap &amp; spread</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="name-inputs" id="name-inputs-row">
+          <label class="field">
+            <span id="label-p1-name">Left Sea Commander</span>
+            <input id="input-p1-name" type="text" maxlength="18" value="Player 1" required />
+          </label>
+          <label class="field" id="field-p2-name">
+            <span>Right Sea Commander</span>
+            <input id="input-p2-name" type="text" maxlength="18" value="Player 2" required />
+          </label>
+        </div>
+
+        <!-- Salvo Firepower Controls (Default: Class-Weighted, Scale 4 = 24 max shots) -->
+        <details id="details-salvo-options" class="setup-collapsible" open>
+          <summary class="setup-collapsible-summary">
+            <span class="setup-collapsible-title">Salvo &amp; Rules</span>
+            <span id="summary-salvo-options" class="setup-collapsible-meta">Weighted • Scale 4 (24 shots)</span>
+          </summary>
+          <div class="setup-options">
+            <div class="salvo-mode-block">
+              <span class="setup-theme-label">Salvo Calculation Mode</span>
+              <div class="cannon-style-row" role="radiogroup" aria-label="Salvo calculation mode">
+                <button type="button" class="salvo-mode-btn salvo-mode-btn--active" data-salvo-mode="weighted" role="radio" aria-checked="true">
+                  ⚖️ Ship-Class Weighted
+                </button>
+                <button type="button" class="salvo-mode-btn" data-salvo-mode="uniform" role="radio" aria-checked="false">
+                  🎯 Uniform per Ship
+                </button>
+              </div>
+            </div>
+
+            <div class="salvo-scale-block">
+              <div class="salvo-scale-header">
+                <span class="setup-theme-label" id="label-salvo-scale">Salvo Size Scale</span>
+                <span class="salvo-budget-badge" id="salvo-budget-preview">Max 24 shots (5·4·4·3·3·3·2)</span>
+              </div>
+              <div class="salvo-scale-pills" id="salvo-scale-pills" role="radiogroup" aria-label="Salvo scale 1 to 6">
+                <button type="button" class="scale-pill" data-scale="1" role="radio" aria-checked="false">1</button>
+                <button type="button" class="scale-pill" data-scale="2" role="radio" aria-checked="false">2</button>
+                <button type="button" class="scale-pill" data-scale="3" role="radio" aria-checked="false">3</button>
+                <button type="button" class="scale-pill scale-pill--active" data-scale="4" role="radio" aria-checked="true">4</button>
+                <button type="button" class="scale-pill" data-scale="5" role="radio" aria-checked="false">5</button>
+                <button type="button" class="scale-pill" data-scale="6" role="radio" aria-checked="false">6</button>
+              </div>
+            </div>
+
+            <label class="toggle-row">
+              <input id="opt-allow-touching" type="checkbox" />
+              <span>
+                <strong>Allow touching ships</strong>
+                <small>Unchecked = Classic Amiga 1-square water gap around ships (diagonals never cross)</small>
+              </span>
+            </label>
+
+            <label class="toggle-row">
+              <input id="opt-random-first" type="checkbox" />
+              <span>
+                <strong>Coin toss for first salvo</strong>
+                <small>Randomly choose which commander launches the opening barrage</small>
+              </span>
+            </label>
+          </div>
+        </details>
+
+        <div class="setup-theme-picker">
+          <span class="setup-theme-label">Fleet &amp; Cannon Era</span>
+          <div class="cannon-style-row" role="radiogroup" aria-label="Fleet and cannon era selection">
+            <button type="button" class="cannon-opt-btn cannon-opt-btn--active" data-cannon="classic" role="radio" aria-checked="true">
+              ⛵ Classic (19th Century)
+            </button>
+            <button type="button" class="cannon-opt-btn" data-cannon="modern" role="radio" aria-checked="false">
+              🚢 Modern (Steel Fleet)
+            </button>
+          </div>
+        </div>
+
+        <details id="details-color-palette" class="setup-collapsible" open>
+          <summary class="setup-collapsible-summary">
+            <span class="setup-collapsible-title">Color Palette</span>
+            <span id="summary-color-palette" class="setup-collapsible-meta">Classic Board</span>
+          </summary>
+          <div class="setup-theme-picker setup-theme-picker--inside">
+            <div id="setup-theme-grid" class="setup-theme-grid" role="radiogroup" aria-label="Color palette selection"></div>
+          </div>
+        </details>
+
+        <div class="setup-fleet-preview">
+          <span>7-Ship Salvo Fleet (33 squares across 400-cell 20×20 sea):</span>
+          <span id="setup-fleet-names">Grand Flagship (2×5) • Man-of-War (5) • Frigate (4) • Nautilus (T-5) • Galleon (L-4) • Brigantine (3) • Schooner (2)</span>
+        </div>
+
+        <button id="btn-start-match" type="submit" class="btn btn-primary btn-lg btn-block">
+          Start 20×20 Deployment →
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Opaque Privacy Curtain -->
+  <div id="privacy-curtain" class="privacy-curtain hidden" role="dialog" aria-modal="true">
+    <div class="curtain-card">
+      <div class="curtain-icon">🛡️</div>
+      <p class="curtain-eyebrow" id="curtain-eyebrow">CLASSIFIED 20×20 DEPLOYMENT</p>
+      <h2 class="curtain-heading" id="curtain-heading">Player 1's Turn to Place Ships</h2>
+      <p class="curtain-warning" id="curtain-warning">
+        Make sure Player 2 cannot see the screen before continuing.
+      </p>
+      <div class="curtain-actions">
+        <button id="btn-curtain-ready" class="btn btn-primary btn-lg" type="button">
+          Reveal My 20×20 Sea
+        </button>
+        <button id="btn-curtain-menu" class="btn btn-ghost btn-sm" type="button">
+          ← Back to Match Setup
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Salvo Rules Modal -->
+  <div id="rules-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="rules-heading">
+    <div class="modal-card modal-rules">
+      <div class="modal-top">
+        <h2 id="rules-heading">New Battleships — 20×20 Salvo Rules</h2>
+        <button id="btn-close-rules" class="btn btn-ghost btn-sm" type="button" aria-label="Close rules">✕</button>
+      </div>
+      <div id="rules-active-summary" class="rules-active-summary"></div>
+      <ul class="rules-list">
+        <li><strong>20×20 Sea:</strong> Two 400-square grids (rows <code>A–T</code>, columns <code>1–20</code>). On portrait phones, the active target sea fills the full width with a one-tap <strong>👁 Peek My Sea</strong> toggle.</li>
+        <li><strong>7-Ship Fleet (33 squares):</strong> <span id="rules-fleet-names">Grand Flagship (2×5, 10 sq), Man-of-War (5), Frigate (4), Nautilus (T-shape, 5), Galleon (L-shape, 4), Brigantine (3), Schooner (2)</span>.</li>
+        <li><strong>Non-Linear &amp; Diagonal Placement:</strong> Linear ships (5, 4, 3, 2) can be placed horizontally (<code>H</code>), vertically (<code>V</code>), or diagonally (<code>↘</code> / <code>↗</code>). Non-linear T &amp; L ships rotate in 90° increments. By default, ships require a 1-square water gap (Amiga rule), and diagonals can never X-cross.</li>
+        <li><strong>Salvo Firepower:</strong> Each turn you plot all shots in your current salvo budget onto the enemy sea before pressing <strong>🔥 FIRE SALVO</strong>. Tap a plotted square again to remove its pin.</li>
+        <li><strong>Shrinking Firepower:</strong> As enemy barrages sink your warships, your salvo budget shrinks immediately on your next turn. In <em>Ship-Class Weighted</em> mode, sinking the flagship removes the largest share of shots!</li>
+        <li><strong>Rapid-Fire Barrage:</strong> Pressing Fire unleashes a staggered rolling broadside. Hits, misses, and newly sunk ships in flames resolve live as each shell lands.</li>
+        <li><strong>Victory:</strong> First commander to destroy all 7 enemy ships (33 squares) wins immediately — any redundant shells mid-salvo hold fire once victory is achieved.</li>
+      </ul>
+      <div class="modal-actions">
+        <button id="btn-close-rules-bottom" class="btn btn-primary" type="button">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div id="victory-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="victory-heading">
+    <div class="modal-card modal-victory">
+      <div class="victory-trophy">🏆</div>
+      <p class="curtain-eyebrow">ENEMY ARMADA DESTROYED — VICTORY</p>
+      <h2 id="victory-heading" class="modal-heading">Player 1 Wins!</h2>
+      <p id="victory-sub" class="modal-subtitle">All 7 enemy vessels have been sunk. Both 20×20 fleets are now revealed.</p>
+
+      <div class="stats-grid" id="victory-stats"></div>
+
+      <div class="modal-actions">
+        <button id="btn-inspect-boards" class="btn btn-secondary" type="button">Inspect Final Boards</button>
+        <button id="btn-play-again" class="btn btn-primary" type="button">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Quick Menu Modal -->
+  <div id="mobile-menu-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="mobile-menu-heading">
+    <div class="modal-card modal-mobile-menu">
+      <div class="modal-top">
+        <h2 id="mobile-menu-heading">Salvo Match Menu</h2>
+        <button id="btn-close-mobile-menu" class="btn btn-ghost btn-sm" type="button" aria-label="Close menu">✕</button>
+      </div>
+
+      <div class="mobile-menu-section">
+        <span class="setup-theme-label">Switch Edition</span>
+        <div class="edition-switcher">
+          <a href="index.html" class="edition-btn">⚓ Classic 10×10</a>
+          <span class="edition-btn edition-btn--active">💥 Salvo 20×20</span>
+        </div>
+      </div>
+
+      <div class="mobile-menu-section">
+        <span class="setup-theme-label">Fleet &amp; Cannon Era</span>
+        <div class="cannon-style-row" role="radiogroup" aria-label="Mobile fleet era">
+          <button type="button" class="cannon-opt-btn cannon-opt-btn--active" data-cannon="classic" role="radio" aria-checked="true">
+            ⛵ Classic (19th C.)
+          </button>
+          <button type="button" class="cannon-opt-btn" data-cannon="modern" role="radio" aria-checked="false">
+            🚢 Modern
+          </button>
+        </div>
+      </div>
+
+      <div class="mobile-menu-section">
+        <span class="setup-theme-label">Color Palette</span>
+        <div id="mobile-theme-grid" class="setup-theme-grid" role="radiogroup" aria-label="Mobile color palette"></div>
+      </div>
+
+      <div class="mobile-menu-actions">
+        <button id="btn-mobile-sound" class="btn btn-secondary" type="button">🔊 SFX On</button>
+        <button id="btn-mobile-rules" class="btn btn-secondary" type="button">? Salvo Rules</button>
+        <button id="btn-mobile-new-game" class="btn btn-accent" type="button">New Match</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Viewport HiDPI Canvas Overlay for Rapid-Fire Salvo Cannon FX -->
+  <canvas id="fx-canvas" class="fx-canvas" aria-hidden="true"></canvas>
+
+  <!-- Isolated 20x20 Salvo scripts (reuses shared audio.js & cannon.js) -->
+  <script defer src="js/salvo-rules.js"></script>
+  <script defer src="js/salvo-placement.js"></script>
+  <script defer src="js/salvo-state.js"></script>
+  <script defer src="js/salvo-ai.js"></script>
+  <script defer src="js/salvo-ships-svg.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/cannon.js"></script>
+  <script defer src="js/salvo-app.js"></script>
+</body>
+</html>
