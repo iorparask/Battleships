@@ -218,6 +218,20 @@
       return { ok: true, action: 'added', count: state.queuedTargets.length, budget };
     }
 
+    function movePlotTarget(defenderId, fromRow, fromCol, toRow, toCol) {
+      if (!canPlotAt(defenderId, toRow, toCol)) return { ok: false, action: 'invalid' };
+      const fromIdx = state.queuedTargets.findIndex((t) => t.row === fromRow && t.col === fromCol);
+      if (fromIdx < 0) return { ok: false, action: 'missing' };
+      const alreadyAtDest = state.queuedTargets.some((t) => t.row === toRow && t.col === toCol);
+      if (alreadyAtDest) return { ok: false, action: 'occupied' };
+      state.queuedTargets[fromIdx] = {
+        row: toRow,
+        col: toCol,
+        coord: Rules.coordLabel(toRow, toCol)
+      };
+      return { ok: true, action: 'moved', index: fromIdx, count: state.queuedTargets.length };
+    }
+
     function clearQueuedTargets() {
       state.queuedTargets = [];
     }
@@ -443,6 +457,7 @@
       isCpuTurn,
       canPlotAt,
       togglePlotTarget,
+      movePlotTarget,
       clearQueuedTargets,
       isSalvoReady,
       beginSalvo,

@@ -254,6 +254,85 @@ body.edition-salvo .peg--miss {
   border-width: clamp(1.2px, calc(var(--cell-size) * 0.065), 2.5px);
 }
 
+/* ---------- Live Crosshair Row & Column Aiming Layer ---------- */
+
+.aim-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.aim-row-hl,
+.aim-col-hl {
+  position: absolute;
+  background: rgba(250, 204, 21, 0.22);
+  pointer-events: none;
+}
+
+.aim-row-hl {
+  left: 0;
+  width: 100%;
+  height: 5%;
+  border-top: 1px solid rgba(253, 224, 71, 0.55);
+  border-bottom: 1px solid rgba(253, 224, 71, 0.55);
+}
+
+.aim-col-hl {
+  top: 0;
+  height: 100%;
+  width: 5%;
+  border-left: 1px solid rgba(253, 224, 71, 0.55);
+  border-right: 1px solid rgba(253, 224, 71, 0.55);
+}
+
+.aim-cell-reticle {
+  position: absolute;
+  width: 5%;
+  height: 5%;
+  background: rgba(250, 204, 21, 0.36);
+  box-shadow: inset 0 0 0 2px #fef08a, 0 0 10px rgba(250, 204, 21, 0.9);
+  border-radius: 2px;
+}
+
+.aim-coord-tag {
+  position: absolute;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(12, 24, 40, 0.92);
+  border: 1.5px solid #fde047;
+  color: #fef9c3;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+  z-index: 6;
+}
+
+.aim-coord-tag--below {
+  transform: translate(-50%, 0);
+}
+
+.aim-layer--blocked .aim-row-hl,
+.aim-layer--blocked .aim-col-hl {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+.aim-layer--blocked .aim-cell-reticle {
+  background: rgba(239, 68, 68, 0.32);
+  box-shadow: inset 0 0 0 2px #fca5a5, 0 0 8px rgba(239, 68, 68, 0.75);
+}
+
+.aim-layer--blocked .aim-coord-tag {
+  border-color: #f87171;
+  color: #fecaca;
+}
+
 /* ---------- Salvo Queued Target Plot Pins Layer ---------- */
 
 .plots-layer {
@@ -388,17 +467,24 @@ body.edition-salvo .dock-ship-svg-box {
    ========================================================================== */
 @media (orientation: portrait) and (max-width: 900px) {
   body.edition-salvo {
+    /* Coordinates hidden + boat rail moved above board = full-width maximized 20x20 grid */
     --cell-size: clamp(
-      13px,
+      14px,
       min(
-        calc((100vw - 44px) / 22.1),
-        calc((var(--app-vh, 100dvh) - 152px) / 21.0)
+        calc((100vw - 26px) / 20),
+        calc((var(--app-vh, 100dvh) - 186px) / 20)
       ),
-      23px
+      26px
     );
-    --header-size: clamp(12px, calc(var(--cell-size) * 0.78), 16px);
-    --fleet-rail-w: clamp(16px, calc(var(--cell-size) * 1.05), 22px);
+    --header-size: 0px;
+    --fleet-rail-w: 0px;
     --dock-ship-h: 18px;
+  }
+
+  /* Remove coordinate letters & numbers on mobile portrait to maximize 20x20 board estate */
+  body.edition-salvo .col-headers,
+  body.edition-salvo .row-headers {
+    display: none;
   }
 
   body.edition-salvo .stage {
@@ -406,8 +492,8 @@ body.edition-salvo .dock-ship-svg-box {
     gap: 8px;
     padding:
       max(6px, env(safe-area-inset-top))
-      4px
-      max(12px, calc(env(safe-area-inset-bottom) + 6px));
+      3px
+      max(10px, calc(env(safe-area-inset-bottom) + 4px));
   }
 
   /* Single-sea visibility control: JS sets body.salvo-view-sea-1 or body.salvo-view-sea-2 */
@@ -421,14 +507,19 @@ body.edition-salvo .dock-ship-svg-box {
     order: 1;
   }
 
+  /* Prevent browser scroll/zoom while touch-dragging crosshair aim across the 20x20 sea */
+  body.edition-salvo.phase-battle .sea-grid-wrap {
+    touch-action: none;
+  }
+
   /* Mobile Salvo Command Bar sits cleanly below the active 20x20 sea */
   body.edition-salvo.phase-battle #mobile-salvo-bar {
     order: 2;
     display: flex;
     flex-direction: column;
     gap: 6px;
-    width: calc(var(--cell-size) * 20 + var(--header-size) + var(--fleet-rail-w) + 26px);
-    max-width: calc(100vw - 8px);
+    width: calc(var(--cell-size) * 20 + 20px);
+    max-width: calc(100vw - 6px);
     padding: 7px 9px;
     border-radius: 12px;
     background: var(--topbar-bg);
@@ -489,12 +580,45 @@ body.edition-salvo .dock-ship-svg-box {
     transform: rotate(180deg);
   }
 
-  /* Compact mobile sea panel sizing around 20x20 grid */
+  /* Full-width compact mobile sea panel + horizontal boat diagrams on TOP of the board */
   body.edition-salvo .sea-panel {
-    width: calc(var(--cell-size) * 20 + var(--header-size) + var(--fleet-rail-w) + 26px);
-    max-width: calc(100vw - 8px);
-    padding: 5px 6px 6px;
+    width: calc(var(--cell-size) * 20 + 20px);
+    max-width: calc(100vw - 6px);
+    padding: 5px 5px 6px;
+    gap: 4px;
+  }
+
+  body.edition-salvo .board-frame {
+    padding: 3px;
+  }
+
+  body.edition-salvo .board-body {
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+
+  body.edition-salvo .fleet-sidebar {
+    order: -1;
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: space-between;
+    width: calc(var(--cell-size) * 20 + 4px);
+    height: clamp(28px, 4.4vh, 38px);
+    margin-left: 0;
+    padding: 1px 0;
     gap: 3px;
+  }
+
+  body.edition-salvo .fleet-rail-item {
+    width: auto;
+    height: 100%;
+    padding: 2px 3px;
+    border-radius: 5px;
+  }
+
+  body.edition-salvo .fleet-rail-item--sunk::after {
+    font-size: 16px;
   }
 
   body.edition-salvo .sea-title {
@@ -505,12 +629,8 @@ body.edition-salvo .dock-ship-svg-box {
     font-size: 10.5px;
   }
 
-  body.edition-salvo .coord-label {
-    font-size: 8.5px;
-  }
-
   body.edition-salvo .plot-pin-badge {
-    font-size: 8px;
+    font-size: 9px;
     border-width: 1px;
   }
 
@@ -520,15 +640,15 @@ body.edition-salvo .dock-ship-svg-box {
     font-size: 14px;
   }
 
-  /* Mobile Portrait Deployment (20x20 Sea on Top + Compact 7-Ship Dock on Bottom) */
+  /* Mobile Portrait Deployment (full-width 20x20 Sea on Top + Compact 7-Ship Dock on Bottom) */
   body.edition-salvo.phase-deploy {
     --cell-size: clamp(
-      12.5px,
+      13.5px,
       min(
-        calc((100vw - 30px) / 21.6),
-        calc((var(--app-vh, 100dvh) * 0.50 - 28px) / 20.6)
+        calc((100vw - 26px) / 20),
+        calc((var(--app-vh, 100dvh) * 0.54 - 22px) / 20)
       ),
-      19px
+      21px
     );
   }
 
@@ -537,16 +657,16 @@ body.edition-salvo .dock-ship-svg-box {
   }
 
   body.edition-salvo.phase-deploy .sea-panel {
-    width: calc(var(--cell-size) * 20 + var(--header-size) * 2 + 18px);
+    width: calc(var(--cell-size) * 20 + 20px);
   }
 
   body.edition-salvo.phase-deploy .board-frame {
-    padding: 3px calc(var(--header-size) + 2px) 4px 2px;
+    padding: 3px;
   }
 
   body.edition-salvo.phase-deploy .deploy-dock {
-    width: calc(var(--cell-size) * 20 + var(--header-size) * 2 + 20px);
-    max-width: calc(100vw - 10px);
+    width: calc(var(--cell-size) * 20 + 20px);
+    max-width: calc(100vw - 8px);
     padding: 8px 9px;
     gap: 6px;
   }

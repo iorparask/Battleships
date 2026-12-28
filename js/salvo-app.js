@@ -5,7 +5,7 @@
     global.Battleship;
   const { PHASES } = SalvoState;
 
-  const APP_VERSION = '20261228.4';
+  const APP_VERSION = '20261228.5';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -46,7 +46,9 @@
   let dragGrabOffset = { dr: 0, dc: 0 };
   let touchDrag = null;
   let dockTouchDrag = null;
+  let salvoAim = null; // { playerId, startRow, startCol, curRow, curCol, movingPin, pinNum, moved }
   let suppressRotateClickUntil = 0;
+  let suppressAimClickUntil = 0;
 
   let mobilePeekingOwnSea = false;
   let mobileGameOverSea = 2;
@@ -129,6 +131,10 @@
     ghostLayers: {
       1: document.getElementById('ghost-1'),
       2: document.getElementById('ghost-2')
+    },
+    aimLayers: {
+      1: document.getElementById('aim-1'),
+      2: document.getElementById('aim-2')
     },
     pegsLayers: {
       1: document.getElementById('pegs-1'),
@@ -579,24 +585,88 @@
 
     const player = game.state.players[playerId];
     const shipsById = new Map(player.ships.map((s) => [s.shipId, s]));
+    const isHorizontal = isMobilePortrait();
 
     SalvoRules.FLEET.forEach((spec) => {
       const rec = shipsById.get(spec.id);
       const isSunk = Boolean(rec && rec.sunk);
       const shots = SalvoRules.computeShipShots(spec.id, game.state.options);
       const displayName = getDisplayShipName(spec.id);
+      const horizBounds = SalvoRules.getRotationBounds(spec.id, spec.rotations[0]);
 
       const item = document.createElement('div');
       item.className = `fleet-rail-item${isSunk ? ' fleet-rail-item--sunk' : ''}`;
-      // Proportional height weighting along the 20x20 Y-axis
-      item.style.flex = `${Math.max(2, Math.min(6, spec.cellsCount))} 1 0`;
+      // Proportional horizontal width on mobile top bar, or proportional vertical height on desktop rail
+      item.style.flex = isHorizontal
+        ? `${Math.max(2, horizBounds.cols)} 1 0`
+        : `${Math.max(2, Math.min(6, spec.cellsCount))} 1 0`;
       item.title = `${displayName} (${formatShapeLabel(spec)}) — ${shots} shot${shots === 1 ? '' : 's'} — ${isSunk ? 'Sunk' : 'Afloat'}`;
       item.setAttribute('aria-label', item.title);
       item.innerHTML = SalvoShipsSVG.getSidebarSVG(spec.id, {
         sunk: isSunk,
-        style: activeFleetStyle
+        style: activeFleetStyle,
+        horizontal: isHorizontal
       });
       strip.appendChild(item);
+    });
+  }
+
+  function ensureAimElements(layer) {
+    if (layer._aimParts) return layer._aimParts;
+    const rowHl = document.createElement('div');
+    rowHl.className = 'aim-row-hl';
+    const colHl = document.createElement('div');
+    colHl.className = 'aim-col-hl';
+    const reticle = document.createElement('div');
+    reticle.className = 'aim-cell-reticle';
+    const tag = document.createElement('div');
+    tag.className = 'aim-coord-tag hidden';
+    layer.innerHTML = '';
+    layer.appendChild(rowHl);
+    layer.appendChild(colHl);
+    layer.appendChild(reticle);
+    layer.appendChild(tag);
+    layer._aimParts = { rowHl, colHl, reticle, tag };
+    return layer._aimParts;
+  }
+
+  function renderAimCrosshair(playerId, row, col, showTag, customLabel) {
+    const layer = els.aimLayers[playerId];
+    if (!layer) return;
+    if (!SalvoRules.isInBounds(row, col)) {
+      layer.classList.add('hidden');
+      return;
+    }
+
+    const parts = ensureAimElements(layer);
+    const open = game.canPlotAt(playerId, row, col);
+    layer.classList.remove('hidden');
+    layer.classList.toggle('aim-layer--blocked', !open);
+
+    parts.rowHl.style.top = `${row * 5}%`;
+    parts.colHl.style.left = `${col * 5}%`;
+    parts.reticle.style.top = `${row * 5}%`;
+    parts.reticle.style.left = `${col * 5}%`;
+
+    if (showTag) {
+      const coord = SalvoRules.coordLabel(row, col);
+      parts.tag.textContent = customLabel || (open ? coord : `${coord} ✕`);
+      parts.tag.classList.remove('hidden');
+      const placeBelow = row < 3;
+      parts.tag.classList.toggle('aim-coord-tag--below', placeBelow);
+      const leftPct = Math.max(13, Math.min(87, (col + 0.5) * 5));
+      parts.tag.style.left = `${leftPct}%`;
+      parts.tag.style.top = placeBelow ? `${(row + 2.4) * 5}%` : `${(row - 1.4) * 5}%`;
+    } else {
+      parts.tag.classList.add('hidden');
+    }
+  }
+
+  function clearAimCrosshairs() {
+    [1, 2].forEach((pid) => {
+      if (els.aimLayers[pid]) {
+        els.aimLayers[pid].classList.add('hidden');
+      }
     });
   }
 
@@ -1099,9 +1169,11 @@
     activeDraft = null;
     focusedPlacedShipId = null;
     hoverCoord = null;
+    salvoAim = null;
     mobilePeekingOwnSea = false;
     game.returnToTitle();
     clearAllGhosts();
+    clearAimCrosshairs();
     syncSetupCollapsibles();
     updateSalvoPreviewUI();
     renderAll();
@@ -1183,19 +1255,41 @@
     }
   }
 
+  function isSeaRotated180() {
+    const phase = game.state.phase;
+    const isBattleOrEnd =
+      phase === PHASES.SALVO_PLOT ||
+      phase === PHASES.BARRAGE_ANIMATING ||
+      phase === PHASES.GAME_OVER;
+    return (
+      isMobilePortrait() &&
+      game.state.options.mode === 'pvp' &&
+      isBattleOrEnd &&
+      game.state.activePlayer === 2
+    );
+  }
+
   function getCellFromClientPoint(playerId, clientX, clientY) {
     const rect = els.gridWraps[playerId].getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
     if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) {
       return null;
     }
+    const rotated = isSeaRotated180();
+    const normX = rotated
+      ? (rect.right - clientX) / rect.width
+      : (clientX - rect.left) / rect.width;
+    const normY = rotated
+      ? (rect.bottom - clientY) / rect.height
+      : (clientY - rect.top) / rect.height;
+
     const col = Math.min(
       SalvoRules.BOARD_SIZE - 1,
-      Math.max(0, Math.floor(((clientX - rect.left) / rect.width) * SalvoRules.BOARD_SIZE))
+      Math.max(0, Math.floor(normX * SalvoRules.BOARD_SIZE))
     );
     const row = Math.min(
       SalvoRules.BOARD_SIZE - 1,
-      Math.max(0, Math.floor(((clientY - rect.top) / rect.height) * SalvoRules.BOARD_SIZE))
+      Math.max(0, Math.floor(normY * SalvoRules.BOARD_SIZE))
     );
     return { row, col };
   }
@@ -1242,6 +1336,8 @@
     const salvo = game.beginSalvo(explicitTargets);
     if (!salvo) return;
 
+    salvoAim = null;
+    clearAimCrosshairs();
     mobilePeekingOwnSea = false;
     renderAll();
 
@@ -1393,6 +1489,7 @@
 
       // Battle salvo plotting click
       if (phase === PHASES.SALVO_PLOT && !game.isCpuTurn()) {
+        if (Date.now() < suppressAimClickUntil) return;
         if (playerId !== game.opponentOf(game.state.activePlayer)) return;
         const res = game.togglePlotTarget(playerId, row, col);
         if (res.ok) {
@@ -1405,27 +1502,33 @@
       }
     });
 
-    // Desktop hover ghost preview during deployment
+    // Desktop hover: ship ghost preview during deployment + live row/col crosshair during salvo plotting
     cellsLayer.addEventListener('mouseover', (e) => {
       if (isMobilePortrait()) return;
-      const phase = game.state.phase;
-      if (
-        !activeDraft ||
-        !((phase === PHASES.P1_DEPLOY && playerId === 1) || (phase === PHASES.P2_DEPLOY && playerId === 2))
-      ) {
-        return;
-      }
       const cell = e.target.closest('.sea-cell');
       if (!cell) return;
       const row = Number(cell.dataset.row);
       const col = Number(cell.dataset.col);
-      hoverCoord = { playerId, row, col };
-      renderGhost(playerId, activeDraft.preview(row, col));
+      const phase = game.state.phase;
+
+      if (
+        activeDraft &&
+        ((phase === PHASES.P1_DEPLOY && playerId === 1) || (phase === PHASES.P2_DEPLOY && playerId === 2))
+      ) {
+        hoverCoord = { playerId, row, col };
+        renderGhost(playerId, activeDraft.preview(row, col));
+        return;
+      }
+
+      if (phase === PHASES.SALVO_PLOT && !game.isCpuTurn() && playerId === game.opponentOf(game.state.activePlayer)) {
+        renderAimCrosshair(playerId, row, col, false);
+      }
     });
 
     cellsLayer.addEventListener('mouseleave', () => {
       hoverCoord = null;
       els.ghostLayers[playerId].innerHTML = '';
+      clearAimCrosshairs();
     });
 
     // Right-click rotates active ship during deployment
@@ -1492,21 +1595,53 @@
       renderDeployDock();
     });
 
-    // Mobile Touch Dragging on Sea (supports dragging from ANY part of the ship INCLUDING ↻ button!)
+    // Touch interactions on Sea:
+    // (a) Battle SALVO_PLOT: live row/col crosshair highlight + drag-to-aim & pin repositioning
+    // (b) Mobile Deployment: drag ship from ANY part including centered ↻ button
     gridWrap.addEventListener(
       'touchstart',
       (e) => {
+        if (!e.touches || e.touches.length !== 1) return;
+        const t = e.touches[0];
         const phase = game.state.phase;
+
+        // (a) Precision Touch-Drag Aiming during Salvo Plotting
+        if (
+          phase === PHASES.SALVO_PLOT &&
+          !game.isCpuTurn() &&
+          playerId === game.opponentOf(game.state.activePlayer)
+        ) {
+          const pt = getCellFromClientPoint(playerId, t.clientX, t.clientY);
+          if (!pt) return;
+          const existingIdx = game.state.queuedTargets.findIndex(
+            (q) => q.row === pt.row && q.col === pt.col
+          );
+          salvoAim = {
+            playerId,
+            startRow: pt.row,
+            startCol: pt.col,
+            curRow: pt.row,
+            curCol: pt.col,
+            movingPin: existingIdx >= 0,
+            pinNum: existingIdx + 1,
+            moved: false
+          };
+          const label =
+            existingIdx >= 0
+              ? `#${existingIdx + 1} • ${SalvoRules.coordLabel(pt.row, pt.col)}`
+              : null;
+          renderAimCrosshair(playerId, pt.row, pt.col, true, label);
+          return;
+        }
+
+        // (b) Mobile Deployment Ship Dragging
         if (
           !isMobilePortrait() ||
           !activeDraft ||
-          !e.touches ||
-          e.touches.length !== 1 ||
           !((phase === PHASES.P1_DEPLOY && playerId === 1) || (phase === PHASES.P2_DEPLOY && playerId === 2))
         ) {
           return;
         }
-        const t = e.touches[0];
         const rotBtn = e.target.closest('.ship-rotate-btn');
         const cellCoord = getCellFromClientPoint(playerId, t.clientX, t.clientY);
         let ship = null;
@@ -1543,6 +1678,32 @@
     gridWrap.addEventListener(
       'touchmove',
       (e) => {
+        if (salvoAim && salvoAim.playerId === playerId) {
+          e.preventDefault();
+          const t = e.touches[0];
+          const pt = getCellFromClientPoint(playerId, t.clientX, t.clientY);
+          if (!pt) {
+            salvoAim.curRow = null;
+            salvoAim.curCol = null;
+            clearAimCrosshairs();
+            return;
+          }
+          if (pt.row !== salvoAim.startRow || pt.col !== salvoAim.startCol) {
+            salvoAim.moved = true;
+          }
+          salvoAim.curRow = pt.row;
+          salvoAim.curCol = pt.col;
+          const open = game.canPlotAt(playerId, pt.row, pt.col);
+          const coord = SalvoRules.coordLabel(pt.row, pt.col);
+          const label = salvoAim.movingPin
+            ? open
+              ? `#${salvoAim.pinNum} → ${coord}`
+              : `#${salvoAim.pinNum} ✕`
+            : null;
+          renderAimCrosshair(playerId, pt.row, pt.col, true, label);
+          return;
+        }
+
         if (!touchDrag || touchDrag.playerId !== playerId || !activeDraft) return;
         const t = e.touches[0];
         const dist = Math.hypot(t.clientX - touchDrag.startX, t.clientY - touchDrag.startY);
@@ -1576,7 +1737,32 @@
       { passive: false }
     );
 
-    function finishSeaTouchDrag() {
+    function finishSeaTouch(isCancel) {
+      if (salvoAim && salvoAim.playerId === playerId) {
+        const aim = salvoAim;
+        salvoAim = null;
+        clearAimCrosshairs();
+        if (isCancel) return;
+
+        suppressAimClickUntil = Date.now() + 450;
+        if (aim.curRow !== null && aim.curCol !== null) {
+          let res;
+          if (aim.movingPin && aim.moved && (aim.curRow !== aim.startRow || aim.curCol !== aim.startCol)) {
+            res = game.movePlotTarget(playerId, aim.startRow, aim.startCol, aim.curRow, aim.curCol);
+          } else {
+            res = game.togglePlotTarget(playerId, aim.curRow, aim.curCol);
+          }
+          if (res && res.ok) {
+            Audio.playRotate();
+            renderPlotsForPlayer(playerId);
+            renderStageLayout();
+          } else if (res && res.action === 'full') {
+            setTicker('FULL', null, `All ${res.budget} salvo targets plotted. Tap 🔥 FIRE or drag a pin to adjust.`);
+          }
+        }
+        return;
+      }
+
       if (!touchDrag || touchDrag.playerId !== playerId || !activeDraft) return;
       const td = touchDrag;
       touchDrag = null;
@@ -1598,8 +1784,8 @@
       renderDeployDock();
     }
 
-    gridWrap.addEventListener('touchend', finishSeaTouchDrag);
-    gridWrap.addEventListener('touchcancel', finishSeaTouchDrag);
+    gridWrap.addEventListener('touchend', () => finishSeaTouch(false));
+    gridWrap.addEventListener('touchcancel', () => finishSeaTouch(true));
   }
 
   // Document-level touch drag from dock item onto 20x20 grid

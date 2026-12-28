@@ -608,14 +608,18 @@
   }
 
   /**
-   * Compact vertical-oriented ship preview icon for the 7-ship vertical fleet sidebar.
+   * Compact ship preview icon for the 7-ship fleet status bar.
+   * Uses vertical orientation on desktop side rail, or horizontal orientation on mobile top bar.
    */
   function getSidebarSVG(shipId, opts) {
     const spec = Rules.getShipSpec(shipId);
     if (!spec) return '';
+    const horizontal = Boolean(opts && opts.horizontal);
     let rot = spec.rotations[0];
-    if (spec.rotations.includes('V')) rot = 'V';
-    else if (spec.rotations.includes('90')) rot = '90';
+    if (!horizontal) {
+      if (spec.rotations.includes('V')) rot = 'V';
+      else if (spec.rotations.includes('90')) rot = '90';
+    }
     return getShipSVG(shipId, rot, {
       ...(opts || {}),
       mini: true
