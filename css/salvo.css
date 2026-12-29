@@ -214,7 +214,7 @@ body.edition-salvo .sea-grid-wrap::before {
   inset: 0;
   z-index: 0;
   background-image: url('../assets/ocean-400m.jpg');
-  background-size: 320px 320px;
+  background-size: 360px 360px;
   background-repeat: repeat;
   background-position: 0 0;
   opacity: 0.44;
