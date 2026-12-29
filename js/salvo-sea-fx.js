@@ -18,22 +18,72 @@
     let running = false;
     let lastFrameTime = 0;
 
-    function createLocalizedWave(w, h, staggeredAge) {
-      const cell = w / 20;
-      const span = cell * (1.15 + Math.random() * 0.8); // 1.15 to 1.95 grid squares wide
-      const margin = cell * 1.4;
-      const maxLife = 3400 + Math.random() * 2400;
+    function createWaveGifSlot(staggeredAge) {
+      const spanCells = 1.25 + Math.random() * 0.72; // 1.25 to 1.97 grid squares wide
+      const maxLife = 3600 + Math.random() * 2400;
+      const flip = Math.random() < 0.45 ? -1 : 1;
       return {
-        x: margin + Math.random() * Math.max(10, w - margin * 2),
-        y: margin + Math.random() * Math.max(10, h - margin * 2),
-        span,
-        height: cell * (0.26 + Math.random() * 0.14),
-        driftX: (3.5 + Math.random() * 4.5) * (Math.random() < 0.7 ? 1 : -1),
-        driftY: (Math.random() - 0.5) * 1.4,
-        phase: Math.random() * Math.PI * 2,
+        xPct: 6 + Math.random() * 82,
+        yPct: 7 + Math.random() * 82,
+        wPct: spanCells * 5, // 20x20 grid -> 5% per square
+        driftXPct: (0.65 + Math.random() * 0.75) * flip,
+        driftYPct: (Math.random() - 0.5) * 0.35,
+        flip,
+        tiltDeg: (Math.random() - 0.5) * 9,
         age: staggeredAge ? Math.random() * maxLife : 0,
-        maxLife
+        maxLife,
+        el: null
       };
+    }
+
+    function ensureWaveGifLayer(sea) {
+      if (sea.wavesLayer || typeof document === 'undefined' || !sea.canvas.parentElement) return;
+      const layer = document.createElement('div');
+      layer.className = 'sea-waves-layer';
+      layer.setAttribute('aria-hidden', 'true');
+      sea.canvas.parentElement.insertBefore(layer, sea.canvas);
+      sea.wavesLayer = layer;
+
+      const waveCount = 5;
+      sea.waves = [];
+      for (let i = 0; i < waveCount; i++) {
+        const slot = createWaveGifSlot(true);
+        const img = document.createElement('img');
+        img.className = 'sea-wave-gif';
+        img.src = 'assets/wave.gif';
+        img.alt = '';
+        img.draggable = false;
+        img.decoding = 'async';
+        img.style.opacity = '0';
+        layer.appendChild(img);
+        slot.el = img;
+        sea.waves.push(slot);
+      }
+    }
+
+    function updateWaveGifSlots(sea, dtMs) {
+      if (!sea.waves || sea.waves.length === 0) return;
+      for (let i = 0; i < sea.waves.length; i++) {
+        const wv = sea.waves[i];
+        wv.age += dtMs;
+        if (wv.age >= wv.maxLife) {
+          const fresh = createWaveGifSlot(false);
+          fresh.el = wv.el;
+          sea.waves[i] = fresh;
+          if (fresh.el) fresh.el.style.opacity = '0';
+          continue;
+        }
+        if (!wv.el) continue;
+        const p = wv.age / wv.maxLife;
+        const env = Math.sin(p * Math.PI);
+        const curX = wv.xPct + wv.driftXPct * p;
+        const curY = wv.yPct + wv.driftYPct * p;
+        wv.el.style.left = `${curX.toFixed(2)}%`;
+        wv.el.style.top = `${curY.toFixed(2)}%`;
+        wv.el.style.width = `${wv.wPct.toFixed(2)}%`;
+        wv.el.style.opacity = (env * 0.78).toFixed(3);
+        wv.el.style.transform = `translate(-50%, -50%) scaleX(${wv.flip}) rotate(${wv.tiltDeg.toFixed(1)}deg)`;
+      }
     }
 
     function createBuoys(w, h) {
@@ -69,6 +119,7 @@
     const seas = list.map((canvas, idx) => ({
       canvas,
       ctx: canvas.getContext('2d'),
+      wavesLayer: null,
       w: 0,
       h: 0,
       dpr: 1,
@@ -79,6 +130,7 @@
     }));
 
     function resizeSea(sea) {
+      ensureWaveGifLayer(sea);
       const rect = sea.canvas.parentElement
         ? sea.canvas.parentElement.getBoundingClientRect()
         : { width: 0, height: 0 };
@@ -95,12 +147,6 @@
       sea.canvas.height = Math.floor(h * dpr);
       sea.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // Maintain 4-5 crisp localized ocean waves at a time across the board
-      const waveCount = 5;
-      sea.waves = [];
-      for (let i = 0; i < waveCount; i++) {
-        sea.waves.push(createLocalizedWave(w, h, true));
-      }
       sea.buoys = createBuoys(w, h);
     }
 
@@ -128,60 +174,6 @@
         age: 0,
         duration: kind === 'dolphin' ? 2600 : 5200
       };
-    }
-
-    /**
-     * Draws a realistic 1-2 square rolling ocean wave with deep shadowed trough,
-     * translucent turquoise crest swell, and bright sunlit whitecap foam.
-     */
-    function drawLocalizedWave(ctx, wv, elapsedMs) {
-      const p = wv.age / wv.maxLife;
-      const env = Math.sin(p * Math.PI); // Smooth emerge & dissolve
-      if (env <= 0.02) return;
-
-      const half = wv.span * 0.5;
-      const h = wv.height * (0.75 + 0.35 * Math.sin(elapsedMs * 0.004 + wv.phase));
-
-      ctx.save();
-      ctx.translate(wv.x, wv.y);
-
-      // 1. Deep shadowed trough beneath wave face
-      ctx.beginPath();
-      ctx.moveTo(-half, h * 0.45);
-      ctx.quadraticCurveTo(-half * 0.35, -h * 0.55, 0, -h * 0.2);
-      ctx.quadraticCurveTo(half * 0.42, -h * 0.75, half, h * 0.35);
-      ctx.quadraticCurveTo(0, h * 1.15, -half, h * 0.45);
-      ctx.closePath();
-      ctx.fillStyle = `rgba(5, 28, 54, ${(env * 0.32).toFixed(3)})`;
-      ctx.fill();
-
-      // 2. Sunlit turquoise-cyan translucent swell crest
-      ctx.beginPath();
-      ctx.moveTo(-half * 0.92, h * 0.15);
-      ctx.quadraticCurveTo(-half * 0.3, -h * 0.95, half * 0.15, -h * 0.38);
-      ctx.quadraticCurveTo(half * 0.55, -h * 0.88, half * 0.92, h * 0.1);
-      ctx.strokeStyle = `rgba(148, 224, 255, ${(env * 0.52).toFixed(3)})`;
-      ctx.lineWidth = Math.max(2, h * 0.5);
-      ctx.lineCap = 'round';
-      ctx.stroke();
-
-      // 3. Crisp bright curling whitecap foam ridge + trailing froth specks
-      ctx.beginPath();
-      ctx.moveTo(-half * 0.72, -h * 0.1);
-      ctx.quadraticCurveTo(-half * 0.18, -h * 0.92, half * 0.22, -h * 0.45);
-      ctx.quadraticCurveTo(half * 0.56, -h * 0.76, half * 0.78, -h * 0.16);
-      ctx.strokeStyle = `rgba(244, 252, 255, ${(env * 0.76).toFixed(3)})`;
-      ctx.lineWidth = Math.max(1.4, h * 0.28);
-      ctx.stroke();
-
-      // Delicate foam flecks breaking off the crest
-      ctx.fillStyle = `rgba(255, 255, 255, ${(env * 0.65).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(-half * 0.22, -h * 0.62, Math.max(1, h * 0.16), 0, Math.PI * 2);
-      ctx.arc(half * 0.45, -h * 0.52, Math.max(0.9, h * 0.14), 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.restore();
     }
 
     /**
@@ -527,18 +519,8 @@
       const cellSize = sea.w / 20;
       ctx.clearRect(0, 0, sea.w, sea.h);
 
-      // 1. 4-5 distinct 1-2 square rolling ocean waves at random board positions
-      for (let i = 0; i < sea.waves.length; i++) {
-        const wv = sea.waves[i];
-        wv.age += dtMs;
-        wv.x += (wv.driftX * dtMs) / 1000;
-        wv.y += (wv.driftY * dtMs) / 1000;
-        if (wv.age >= wv.maxLife) {
-          sea.waves[i] = createLocalizedWave(sea.w, sea.h, false);
-          continue;
-        }
-        drawLocalizedWave(ctx, wv, elapsedMs);
-      }
+      // 1. 5 realistic animated wave.gif whitecaps (1-2 squares wide) drifting at random spots
+      updateWaveGifSlots(sea, dtMs);
 
       // 2. Floating maritime navigation buoys (bobbing gently with blinking beacons)
       for (let i = 0; i < sea.buoys.length; i++) {

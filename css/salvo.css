@@ -206,19 +206,38 @@ body.edition-salvo .sea-grid-wrap {
     linear-gradient(160deg, var(--ocean-light) 0%, var(--ocean-mid) 54%, var(--ocean-dark) 100%);
 }
 
-/* Real 500m-altitude tiled aerial ocean texture (low contrast so faded 20x20 gridlines stay crisp) */
+/* Real 400m-altitude tiled aerial ocean texture (low contrast so faded 20x20 gridlines stay crisp) */
 body.edition-salvo .sea-grid-wrap::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 0;
-  background-image: url('../assets/ocean-500m.jpg');
-  background-size: 240px 240px;
+  background-image: url('../assets/ocean-400m.jpg');
+  background-size: 320px 320px;
   background-repeat: repeat;
   background-position: 0 0;
   opacity: 0.44;
   filter: contrast(0.74) brightness(1.06) saturate(0.92);
   pointer-events: none;
+}
+
+/* Realistic animated whitecap wave GIF overlay (strictly below ships, pegs & plot pins) */
+.sea-waves-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.sea-wave-gif {
+  position: absolute;
+  display: block;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 2px 3px rgba(5, 24, 48, 0.32));
 }
 
 /* Living Ocean Ambient Wave, Buoy & Marine Wildlife Canvas (strictly below ships, pegs & pins) */
@@ -335,20 +354,20 @@ body.edition-salvo .peg--miss {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 132%;
-  height: 158%;
-  transform: translate(-50%, -74%);
+  width: 128%;
+  height: 152%;
+  transform: translate(-50%, -70%);
   object-fit: contain;
   pointer-events: none;
   z-index: 2;
-  filter: drop-shadow(0 0 6px rgba(255, 118, 20, 0.92));
+  filter: drop-shadow(0 0 7px rgba(255, 112, 18, 0.94));
 }
 
 .peg-slot--sunk-fire .hit-flame-gif {
-  width: 156%;
-  height: 188%;
-  transform: translate(-50%, -78%);
-  filter: drop-shadow(0 0 10px rgba(255, 88, 12, 1)) brightness(1.12);
+  width: 152%;
+  height: 182%;
+  transform: translate(-50%, -74%);
+  filter: drop-shadow(0 0 11px rgba(255, 84, 12, 1)) brightness(1.1);
 }
 
 /* ---------- Photorealistic Raster PNG Ship Sprites & Team Waterlines ---------- */
@@ -752,7 +771,7 @@ body.edition-salvo .dock-ship-svg-box {
   border-radius: 10px;
   background:
     linear-gradient(180deg, rgba(16, 56, 98, 0.52) 0%, rgba(10, 42, 78, 0.72) 100%),
-    url('../assets/ocean-500m.jpg') 0 0 / 180px 180px repeat;
+    url('../assets/ocean-400m.jpg') 0 0 / 220px 220px repeat;
   border: 1px solid rgba(125, 195, 245, 0.34);
 }
 

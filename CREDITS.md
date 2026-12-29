@@ -2,9 +2,10 @@
 
 All photographic textures, ship sprites, and fire animation frames in `assets/` are derived from Public Domain or Creative Commons media hosted on Wikimedia Commons, processed (cropped, background-removed, scaled, and color-graded) for the 20×20 New Battleships (Salvo) edition.
 
-## Ocean Surface & Fire Animation
-- `assets/ocean-500m.jpg`: Derived from *Atlantic Ocean surface* (Wikimedia Commons, **CC0 / Public Domain**), tiled and contrast-reduced for 500m aerial proportion.
-- `assets/fire.gif`: Derived from *Animated flame.gif* by Andrikkos (Wikimedia Commons, **CC BY-SA 3.0**), cropped with alpha transparency.
+## Ocean Surface, Animated Waves & Fire
+- `assets/ocean-400m.jpg`: Derived from *Atlantic Ocean surface* (Wikimedia Commons, **CC0 / Public Domain**), seamlessly tiled and contrast-reduced for ~400m aerial proportion.
+- `assets/wave.gif`: Derived from *Breaking wind wave* photography (Wikimedia Commons, **CC BY-SA**), alpha-extracted into a 14-frame looping breaking whitecap GIF.
+- `assets/fire.gif`: 12-frame alpha-transparent looping flame GIF animated from user-supplied flame photography.
 
 ## Modern Fleet Sprites (`assets/ships/modern-*.png`)
 All 7 modern fleet sprites are derived from official U.S. Navy photographs (**Public Domain — PD-USGov-Military-Navy**):
