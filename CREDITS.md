@@ -5,16 +5,22 @@ All photographic textures, ship sprites, and fire animation frames in `assets/` 
 ## Ocean Surface, Animated Waves & Fire
 - `assets/ocean-400m.jpg`: Derived from *Atlantic Ocean surface* (Wikimedia Commons, **CC0 / Public Domain**), seamlessly tiled and contrast-reduced for ~400m aerial proportion.
 - `assets/wave.gif`: 18-frame slow-rolling ocean swell GIF textured from *Atlantic Ocean surface* (CC0 / Public Domain).
-- `assets/fire.gif`: 12-frame alpha-transparent looping flame GIF animated from user-supplied flame photography.
+- `assets/fire.webp`: 45-frame true 32-bit RGBA animated WebP derived from *Blender volumetric fire simulation* (Wikimedia Commons, **CC BY-SA**), alpha-extracted with continuous 8-bit emission transparency.
 
-## Sound Effects (`assets/sfx/*.ogg`)
-All 6 sound effect clips are **CC0 1.0 Public Domain** field/foley recordings sourced from `lavender-cc0-sounds` via [Robj1925/free-sfx-library](https://github.com/Robj1925/free-sfx-library):
-- `classic-fire.ogg` (`25-CC0-bang-sfx/cannon_02.ogg`)
-- `modern-fire.ogg` (`25-CC0-bang-sfx/bang_04.ogg`)
-- `explosion.ogg` (`100-CC0-SFX/explosion.ogg`)
-- `wood-crash.ogg` (`100-CC0-wood-metal-SFX/wood_breaking_01.ogg`)
-- `metal-crash.ogg` (`75-cc0-breaking-falling-hit-sfx/bfh1_metal_hit_02.ogg`)
-- `water-splash.ogg` (`40-cc0-water-splash-slime-sfx/splash_04.ogg`)
+## Sound Effects (bundled in `js/sfx-data.js`)
+Pre-bundled as Base64 inside `js/sfx-data.js` for zero-CORS playback across `file://`, HTTPS, offline PWA, and Android APK:
+- **CC0 1.0 Public Domain** (`lavender-cc0-sounds` via [Robj1925/free-sfx-library](https://github.com/Robj1925/free-sfx-library)):
+  - `classicFire`: `25-CC0-bang-sfx/cannon_02.ogg`
+  - `modernCrack`: `25-CC0-bang-sfx/bang_04.ogg`
+  - `classicHitBoom`: `sci-fi-sounds/Audio/explosionCrunch_001.ogg`
+  - `woodCrash`: `100-CC0-wood-metal-SFX/wood_breaking_01.ogg`
+  - `metalCrash`: `75-cc0-breaking-falling-hit-sfx/bfh1_metal_hit_02.ogg`
+- **MIT License** ([Aaron-RN/JS-BattleShips-V2](https://github.com/Aaron-RN/JS-BattleShips-V2)):
+  - `modernFire`: `src/audio/sfx/fx_fire2.ogg` (blast segment)
+  - `shipHit`: `src/audio/sfx/fx_shipHit.wav` (resampled mono 22.05 kHz WAV)
+  - `waterSplash`: `src/audio/sfx/fx_Splash.wav` (resampled mono 22.05 kHz WAV)
+- **Public Domain** (Wikimedia Commons):
+  - `sunkBoom`: `File:Explosion 10.ogg`
 
 ## Modern Fleet Sprites (`assets/ships/modern-*.png`)
 All 7 modern fleet sprites are derived from official U.S. Navy photographs (**Public Domain — PD-USGov-Military-Navy**):

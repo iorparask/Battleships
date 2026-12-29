@@ -349,25 +349,23 @@ body.edition-salvo .peg--miss {
   border-width: clamp(1.2px, calc(var(--cell-size) * 0.065), 2.5px);
 }
 
-/* True-color photographed fire GIF using CSS screen blend (makes pure black invisible with zero color washout!) */
+/* True 32-bit RGBA volumetric animated fire WebP (smooth 8-bit alpha, zero black box in any stacking context!) */
 .hit-flame-gif {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 144%;
-  height: 172%;
-  transform: translate(-50%, -72%);
+  width: 150%;
+  height: 170%;
+  transform: translate(-50%, -70%);
   object-fit: contain;
   pointer-events: none;
   z-index: 2;
-  mix-blend-mode: screen;
 }
 
 .peg-slot--sunk-fire .hit-flame-gif {
-  width: 172%;
-  height: 204%;
-  transform: translate(-50%, -76%);
-  mix-blend-mode: screen;
+  width: 180%;
+  height: 205%;
+  transform: translate(-50%, -74%);
 }
 
 /* ---------- Photorealistic Raster PNG Ship Sprites & Team Waterlines ---------- */

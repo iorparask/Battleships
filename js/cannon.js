@@ -1245,9 +1245,6 @@
 
       const particles = [];
       const rings = [];
-      let lastFireSfx = -999;
-      let lastHitSfx = -999;
-      let lastMissSfx = -999;
       let lastLaunchElapsed = -999;
 
       function spawnQuickMuzzle(shot) {
@@ -1381,9 +1378,8 @@
               if (typeof onShotLaunch === 'function') {
                 onShotLaunch(shot.index);
               }
-              if (audio && elapsed - lastFireSfx >= 180) {
-                lastFireSfx = elapsed;
-                audio.playCannonFire(cannonStyle, { intensity: 0.76 });
+              if (audio) {
+                audio.playCannonFire(cannonStyle, { intensity: 0.78 });
               }
             }
             if (!shot.impacted && elapsed >= shot.impactAt) {
@@ -1394,19 +1390,15 @@
               if (shot.isHit) {
                 spawnSalvoHit(shot);
                 if (audio) {
+                  audio.playHit(cannonStyle, { intensity: 0.85 });
                   if (shot.isSunk) {
                     audio.playSunk(cannonStyle);
-                    lastHitSfx = elapsed;
-                  } else if (elapsed - lastHitSfx >= 105) {
-                    lastHitSfx = elapsed;
-                    audio.playHit(cannonStyle, { intensity: 0.82 });
                   }
                 }
               } else {
                 spawnSalvoMiss(shot);
-                if (audio && elapsed - lastMissSfx >= 120) {
-                  lastMissSfx = elapsed;
-                  audio.playMiss(cannonStyle, { intensity: 0.82 });
+                if (audio) {
+                  audio.playMiss(cannonStyle, { intensity: 0.85 });
                 }
               }
             }

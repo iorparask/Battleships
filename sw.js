@@ -1,4 +1,4 @@
-const CACHE_NAME = 'battleships-cache-20261229.5';
+const CACHE_NAME = 'battleships-cache-20261229.6';
 const ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const ASSETS = [
   './js/state.js',
   './js/ai.js',
   './js/ships-svg.js',
+  './js/sfx-data.js',
   './js/audio.js',
   './js/cannon.js',
   './js/app.js',
@@ -23,13 +24,7 @@ const ASSETS = [
   './js/salvo-app.js',
   './assets/ocean-400m.jpg',
   './assets/wave.gif',
-  './assets/fire.gif',
-  './assets/sfx/classic-fire.ogg',
-  './assets/sfx/modern-fire.ogg',
-  './assets/sfx/explosion.ogg',
-  './assets/sfx/wood-crash.ogg',
-  './assets/sfx/metal-crash.ogg',
-  './assets/sfx/water-splash.ogg',
+  './assets/fire.webp',
   './assets/ships/modern-carrier.png',
   './assets/ships/modern-battleship.png',
   './assets/ships/modern-cruiser.png',

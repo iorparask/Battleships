@@ -5,7 +5,7 @@
     global.Battleship;
   const { PHASES } = SalvoState;
 
-  const APP_VERSION = '20261229.5';
+  const APP_VERSION = '20261229.6';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -443,7 +443,7 @@
       const h = (1 / bounds.rows) * 100;
       cells += `
         <span class="flame-cell-abs" style="left:${left}%;top:${top}%;width:${w}%;height:${h}%;">
-          <img class="hit-flame-gif" src="assets/fire.gif" alt="" draggable="false" />
+          <img class="hit-flame-gif" src="assets/fire.webp" alt="" draggable="false" />
         </span>`;
     }
     return `<div class="ship-flames-grid" aria-hidden="true">${cells}</div>`;
@@ -527,7 +527,7 @@
   }
 
   const HIT_FLAME_GIF =
-    '<img class="hit-flame-gif" src="assets/fire.gif" alt="" draggable="false" aria-hidden="true" />';
+    '<img class="hit-flame-gif" src="assets/fire.webp" alt="" draggable="false" aria-hidden="true" />';
 
   function renderPegsForPlayer(playerId) {
     const player = game.state.players[playerId];

@@ -6,17 +6,21 @@
   let muted = false;
   let currentStyle = 'classic'; // 'classic' (19th C. Wooden Fleet) | 'modern' (Steel Warships)
 
-  const SAMPLE_URLS = Object.freeze({
-    classicFire: 'assets/sfx/classic-fire.ogg',
-    modernFire: 'assets/sfx/modern-fire.ogg',
-    explosion: 'assets/sfx/explosion.ogg',
-    woodCrash: 'assets/sfx/wood-crash.ogg',
-    metalCrash: 'assets/sfx/metal-crash.ogg',
-    waterSplash: 'assets/sfx/water-splash.ogg'
-  });
+  const SAMPLE_KEYS = Object.freeze([
+    'classicFire',
+    'modernFire',
+    'modernCrack',
+    'classicHitBoom',
+    'shipHit',
+    'woodCrash',
+    'metalCrash',
+    'waterSplash',
+    'sunkBoom'
+  ]);
 
   const sampleBuffers = {};
-  let preloadStarted = false;
+  const decodePromises = {};
+  let decodeStarted = false;
 
   try {
     const savedMute = localStorage.getItem('battleships_muted');
@@ -38,6 +42,24 @@
 
   function randRange(min, max) {
     return min + Math.random() * (max - min);
+  }
+
+  function base64ToArrayBuffer(b64) {
+    let bin;
+    if (typeof global.atob === 'function') {
+      bin = global.atob(b64);
+    } else if (typeof Buffer !== 'undefined') {
+      const nodeBuf = Buffer.from(b64, 'base64');
+      return nodeBuf.buffer.slice(nodeBuf.byteOffset, nodeBuf.byteOffset + nodeBuf.byteLength);
+    } else {
+      return null;
+    }
+    const len = bin.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return bytes.buffer;
   }
 
   function buildPinkNoiseBuffer(audioCtx, durationSec) {
@@ -70,39 +92,45 @@
     return curve;
   }
 
-  function preloadSamples(audioCtx) {
-    if (preloadStarted || typeof global.fetch !== 'function') return;
+  /**
+   * Decodes all pre-bundled Base64 audio recordings directly in memory (zero fetch(),
+   * zero CORS failures under file://, instant availability on HTTPS, PWA & Android APK).
+   */
+  function startDecodingBundledSFX(audioCtx) {
+    if (decodeStarted) return;
     if (typeof audioCtx.decodeAudioData !== 'function') return;
-    preloadStarted = true;
+    const sfxData = global.Battleship && global.Battleship.SFX_DATA;
+    if (!sfxData) return;
+    decodeStarted = true;
 
-    Object.keys(SAMPLE_URLS).forEach((key) => {
-      const url = SAMPLE_URLS[key];
-      global
-        .fetch(url)
-        .then((res) => (res && res.ok ? res.arrayBuffer() : null))
-        .then((ab) => {
-          if (!ab) return null;
-          return new Promise((resolve) => {
-            try {
-              const maybePromise = audioCtx.decodeAudioData(
-                ab,
-                (decoded) => resolve(decoded),
-                () => resolve(null)
-              );
-              if (maybePromise && typeof maybePromise.then === 'function') {
-                maybePromise.then(resolve).catch(() => resolve(null));
-              }
-            } catch (_) {
-              resolve(null);
-            }
-          });
-        })
-        .then((decoded) => {
-          if (decoded) sampleBuffers[key] = decoded;
-        })
-        .catch(() => {
-          // Silently fall back to Web Audio synthesis if offline/file:// or unsupported codec
-        });
+    SAMPLE_KEYS.forEach((key) => {
+      const b64 = sfxData[key];
+      if (!b64) return;
+      const ab = base64ToArrayBuffer(b64);
+      if (!ab) return;
+
+      decodePromises[key] = new Promise((resolve) => {
+        try {
+          const maybePromise = audioCtx.decodeAudioData(
+            ab,
+            (decoded) => {
+              if (decoded) sampleBuffers[key] = decoded;
+              resolve(decoded || null);
+            },
+            () => resolve(null)
+          );
+          if (maybePromise && typeof maybePromise.then === 'function') {
+            maybePromise
+              .then((decoded) => {
+                if (decoded) sampleBuffers[key] = decoded;
+                resolve(decoded || null);
+              })
+              .catch(() => resolve(null));
+          }
+        } catch (_) {
+          resolve(null);
+        }
+      });
     });
   }
 
@@ -121,13 +149,14 @@
       const dry = ctx.createGain();
       dry.gain.value = 0.94;
 
+      // Gentle master dynamics compressor keeps overlapping full-duration salvo sounds punchy without clipping
       if (typeof ctx.createDynamicsCompressor === 'function') {
         const comp = ctx.createDynamicsCompressor();
-        comp.threshold.value = -12;
-        comp.knee.value = 18;
-        comp.ratio.value = 4.0;
-        comp.attack.value = 0.003;
-        comp.release.value = 0.16;
+        comp.threshold.value = -10;
+        comp.knee.value = 20;
+        comp.ratio.value = 4.5;
+        comp.attack.value = 0.002;
+        comp.release.value = 0.18;
         dry.connect(comp);
         comp.connect(ctx.destination);
       } else {
@@ -140,11 +169,11 @@
         satCurve: buildSaturationCurve(2.2)
       };
     }
-    preloadSamples(ctx);
+    startDecodingBundledSFX(ctx);
     return ctx;
   }
 
-  // Pre-warm audio context & decode real CC0 SFX clips on the user's first tap/click
+  // Pre-warm audio context & decode bundled clips immediately on first user gesture
   if (typeof global.addEventListener === 'function') {
     const warmOnce = () => {
       if (!muted) ensureContext();
@@ -155,14 +184,8 @@
     global.addEventListener('keydown', warmOnce, true);
   }
 
-  /**
-   * Plays a pre-decoded real studio-recorded AudioBuffer through the master bus.
-   * Returns true if played, false if not yet decoded (caller falls back cleanly).
-   */
-  function playSample(audioCtx, key, opts) {
-    const buffer = sampleBuffers[key];
+  function triggerBufferNode(audioCtx, buffer, opts) {
     if (!buffer || !bus) return false;
-
     const src = audioCtx.createBufferSource();
     src.buffer = buffer;
     if (opts && opts.rate && src.playbackRate) {
@@ -186,28 +209,53 @@
     }
 
     const gain = audioCtx.createGain();
-    const t0 = (opts && opts.start) || audioCtx.currentTime;
-    const vol = opts && typeof opts.gain === 'number' ? opts.gain : 0.9;
+    const delay = (opts && opts.delay) || 0;
+    const t0 = audioCtx.currentTime + delay;
+    const vol = opts && typeof opts.gain === 'number' ? opts.gain : 0.92;
     gain.gain.setValueAtTime(Math.max(0.001, vol), t0);
-    if (opts && opts.fadeOutDur) {
-      gain.gain.exponentialRampToValueAtTime(0.0008, t0 + opts.fadeOutDur);
+
+    if (opts && opts.fadeStart && opts.duration) {
+      gain.gain.setValueAtTime(Math.max(0.001, vol), t0 + opts.fadeStart);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t0 + opts.duration);
     }
 
     chain.connect(gain);
     gain.connect(bus.dry);
 
     if (opts && opts.duration) {
-      src.start(t0, opts.offset || 0, opts.duration);
+      src.start(t0, opts.offset || 0, opts.duration + 0.02);
     } else {
       src.start(t0, opts && opts.offset ? opts.offset : 0);
     }
     return true;
   }
 
+  /**
+   * Plays a pre-decoded studio clip immediately; if decoding is still finishing its
+   * ~5 ms promise on the very first interaction, waits for it instead of falling back!
+   */
+  function playSample(audioCtx, key, opts, fallbackFn) {
+    if (sampleBuffers[key]) {
+      return triggerBufferNode(audioCtx, sampleBuffers[key], opts);
+    }
+    if (decodePromises[key]) {
+      decodePromises[key].then((decoded) => {
+        if (muted) return;
+        if (decoded) {
+          triggerBufferNode(audioCtx, decoded, opts);
+        } else if (typeof fallbackFn === 'function') {
+          fallbackFn();
+        }
+      });
+      return true;
+    }
+    if (typeof fallbackFn === 'function') fallbackFn();
+    return false;
+  }
+
   function playFilteredNoise(audioCtx, opts) {
     const src = audioCtx.createBufferSource();
     src.buffer = bus.pinkBuf;
-
     const filter = audioCtx.createBiquadFilter();
     filter.type = opts.filterType || 'lowpass';
     filter.frequency.setValueAtTime(opts.freqStart, opts.start);
@@ -220,9 +268,8 @@
     if (opts.Q) filter.Q.value = opts.Q;
 
     const gain = audioCtx.createGain();
-    const atk = opts.attack || 0.004;
     gain.gain.setValueAtTime(0.0008, opts.start);
-    gain.gain.linearRampToValueAtTime(Math.max(0.001, opts.gain), opts.start + atk);
+    gain.gain.linearRampToValueAtTime(Math.max(0.001, opts.gain), opts.start + (opts.attack || 0.005));
     gain.gain.exponentialRampToValueAtTime(0.0008, opts.start + opts.dur);
 
     let chain = src;
@@ -322,7 +369,7 @@
   }
 
   /* ========================================================================
-     1. FIRING — REAL RECORDED BLACK-POWDER CANNON vs. MODERN NAVAL ARTILLERY
+     1. FIRING — FULL-DURATION BLACK-POWDER CANNON vs. MODERN NAVAL TURRET
      ======================================================================== */
 
   function playCannonFire(styleArg, opts) {
@@ -330,65 +377,49 @@
     if (!audioCtx) return;
     const style = resolveStyle(styleArg);
     const scale = opts && typeof opts.intensity === 'number' ? opts.intensity : 1.0;
-    const now = audioCtx.currentTime;
 
     if (style === 'modern') {
-      // Real recorded sharp supersonic modern artillery crack-boom
-      if (
-        playSample(audioCtx, 'modernFire', {
-          start: now,
+      // Layer massive real battleship turret blast (stopping cleanly before embedded whistle) + sharp supersonic crack!
+      playSample(
+        audioCtx,
+        'modernFire',
+        {
           gain: 0.92 * scale,
-          rate: randRange(0.96, 1.05)
-        })
-      ) {
-        return;
-      }
-      // Clean non-drum noise fallback (for iOS Safari / file://)
-      playFilteredNoise(audioCtx, {
-        filterType: 'bandpass',
-        freqStart: 1900,
-        freqEnd: 220,
-        Q: 0.65,
-        start: now,
-        dur: 0.36,
-        attack: 0.002,
-        gain: 0.72 * scale,
-        saturate: true
-      });
-      playFilteredNoise(audioCtx, {
-        filterType: 'lowpass',
-        freqStart: 420,
-        freqEnd: 75,
-        start: now + 0.005,
-        dur: 0.55,
-        attack: 0.004,
-        gain: 0.6 * scale,
-        saturate: true
+          rate: randRange(0.96, 1.05),
+          fadeStart: 1.12,
+          duration: 1.32
+        },
+        () => {
+          // iOS Safari fallback if OGG unsupported: use full universal WAV ship-hit boom pitched for artillery punch
+          playSample(audioCtx, 'shipHit', {
+            gain: 0.78 * scale,
+            rate: randRange(1.22, 1.34)
+          });
+        }
+      );
+      playSample(audioCtx, 'modernCrack', {
+        gain: 0.48 * scale,
+        rate: randRange(0.97, 1.06)
       });
       return;
     }
 
-    // Classic: real recorded 19th-century black-powder cannon roar
-    if (
-      playSample(audioCtx, 'classicFire', {
-        start: now,
-        gain: 0.96 * scale,
-        rate: randRange(0.93, 1.04)
-      })
-    ) {
-      return;
-    }
-    // Clean non-drum noise fallback
-    playFilteredNoise(audioCtx, {
-      filterType: 'lowpass',
-      freqStart: 780,
-      freqEnd: 68,
-      start: now,
-      dur: 0.82,
-      attack: 0.012,
-      gain: 0.76 * scale,
-      saturate: true
-    });
+    // Classic: full natural ~1.8s 19th-century black-powder cannon roar
+    playSample(
+      audioCtx,
+      'classicFire',
+      {
+        gain: 0.98 * scale,
+        rate: randRange(0.94, 1.04)
+      },
+      () => {
+        playSample(audioCtx, 'shipHit', {
+          gain: 0.8 * scale,
+          rate: randRange(0.86, 0.94),
+          lowpass: 1400
+        });
+      }
+    );
   }
 
   /* ========================================================================
@@ -405,30 +436,30 @@
     if (style === 'modern') {
       playSimpleTone(audioCtx, {
         type: 'sine',
-        freqStart: 960,
-        freqEnd: 360,
-        start: now + 0.06,
-        dur: dur * 0.86,
+        freqStart: 940,
+        freqEnd: 350,
+        start: now + 0.07,
+        dur: dur * 0.84,
         attack: dur * 0.24,
-        gain: 0.036
+        gain: 0.032
       });
       return;
     }
 
     playFilteredNoise(audioCtx, {
       filterType: 'bandpass',
-      freqStart: 540,
-      freqEnd: 220,
+      freqStart: 520,
+      freqEnd: 210,
       Q: 2.0,
-      start: now + 0.06,
-      dur: dur * 0.84,
+      start: now + 0.07,
+      dur: dur * 0.82,
       attack: dur * 0.25,
-      gain: 0.075
+      gain: 0.068
     });
   }
 
   /* ========================================================================
-     2. HITTING — SMALL WOODEN SHIP EXPLOSION vs. METALLIC WARSHIP EXPLOSION
+     2. HITTING — WOODEN SHIP EXPLOSION vs. METALLIC WARSHIP EXPLOSION
      ======================================================================== */
 
   function playHit(styleArg, opts) {
@@ -436,89 +467,49 @@
     if (!audioCtx) return;
     const style = resolveStyle(styleArg);
     const scale = opts && typeof opts.intensity === 'number' ? opts.intensity : 1.0;
-    const now = audioCtx.currentTime;
 
     if (style === 'modern') {
-      // Real armored steel hull crash + real crisp small HE explosion!
-      const playedMetal = playSample(audioCtx, 'metalCrash', {
-        start: now,
-        gain: 0.88 * scale,
+      // Heavy steel hull impact + full 2.22s real naval ship explosion (universal WAV!)
+      playSample(audioCtx, 'metalCrash', {
+        gain: 0.92 * scale,
         rate: randRange(0.92, 1.08)
       });
-      const playedExpl = playSample(audioCtx, 'explosion', {
-        start: now + 0.018,
-        gain: 0.84 * scale,
-        rate: randRange(0.96, 1.08)
-      });
-      if (playedMetal || playedExpl) return;
-
-      // Non-drum fallback: metallic ring + explosive noise burst
-      playFilteredNoise(audioCtx, {
-        filterType: 'bandpass',
-        freqStart: 2200,
-        freqEnd: 950,
-        Q: 4.5,
-        start: now,
-        dur: 0.14,
-        attack: 0.002,
-        gain: 0.42 * scale,
-        saturate: true
-      });
-      playFilteredNoise(audioCtx, {
-        filterType: 'lowpass',
-        freqStart: 2400,
-        freqEnd: 95,
-        start: now + 0.015,
-        dur: 0.6,
-        attack: 0.004,
-        gain: 0.72 * scale,
-        saturate: true
+      playSample(audioCtx, 'shipHit', {
+        delay: 0.015,
+        gain: 0.95 * scale,
+        rate: randRange(0.96, 1.06)
       });
       return;
     }
 
-    // Classic: real shattering oak planks + warm small black-powder hull blast!
-    const playedWood = playSample(audioCtx, 'woodCrash', {
-      start: now,
-      gain: 0.94 * scale,
+    // Classic: real shattering oak timbers + full crackling wooden-ship small explosion
+    playSample(audioCtx, 'woodCrash', {
+      gain: 1.0 * scale,
       rate: randRange(0.92, 1.08)
     });
-    const playedExpl = playSample(audioCtx, 'explosion', {
-      start: now + 0.014,
-      gain: 0.74 * scale,
-      rate: randRange(0.86, 0.98),
-      lowpass: 2200
-    });
-    if (playedWood || playedExpl) return;
-
-    // Non-drum fallback: sharp woody cracks + warm blast
-    for (let i = 0; i < 4; i++) {
-      playFilteredNoise(audioCtx, {
-        filterType: 'bandpass',
-        freqStart: randRange(900, 1900),
-        freqEnd: 420,
-        Q: 3.5,
-        start: now + i * 0.028,
-        dur: 0.04,
-        attack: 0.002,
-        gain: 0.34 * scale,
-        saturate: true
-      });
-    }
-    playFilteredNoise(audioCtx, {
-      filterType: 'lowpass',
-      freqStart: 1200,
-      freqEnd: 95,
-      start: now + 0.01,
-      dur: 0.56,
-      attack: 0.006,
-      gain: 0.64 * scale,
-      saturate: true
-    });
+    playSample(
+      audioCtx,
+      'classicHitBoom',
+      {
+        delay: 0.016,
+        gain: 0.92 * scale,
+        rate: randRange(0.92, 1.04),
+        lowpass: 2600
+      },
+      () => {
+        // Universal WAV fallback for iOS Safari
+        playSample(audioCtx, 'shipHit', {
+          delay: 0.016,
+          gain: 0.82 * scale,
+          rate: randRange(0.84, 0.94),
+          lowpass: 1800
+        });
+      }
+    );
   }
 
   /* ========================================================================
-     3. MISSING — REAL RECORDED CANNONBALL / SHELL PLUNGING INTO THE SEA
+     3. MISSING — GLORIOUS FULL-DURATION HEAVY OCEAN WATER SPLASH (WAV!)
      ======================================================================== */
 
   function playMiss(styleArg, opts) {
@@ -526,109 +517,90 @@
     if (!audioCtx) return;
     const style = resolveStyle(styleArg);
     const scale = opts && typeof opts.intensity === 'number' ? opts.intensity : 1.0;
-    const now = audioCtx.currentTime;
+    const rate = style === 'modern' ? randRange(0.99, 1.08) : randRange(0.88, 0.97);
 
-    // Real recorded heavy ocean plunge & liquid splash (zero cymbal hiss!)
-    const rate = style === 'modern' ? randRange(1.02, 1.12) : randRange(0.86, 0.97);
-    if (
-      playSample(audioCtx, 'waterSplash', {
-        start: now,
-        gain: 0.92 * scale,
+    // Full 1.36s universal WAV glorious heavy cannonball-in-the-ocean splash!
+    playSample(
+      audioCtx,
+      'waterSplash',
+      {
+        gain: 0.96 * scale,
         rate
-      })
-    ) {
-      return;
-    }
-
-    // Wet, low-mid liquid fallback (strictly NO high-passed white noise cymbals!)
-    playFilteredNoise(audioCtx, {
-      filterType: 'lowpass',
-      freqStart: 880,
-      freqEnd: 220,
-      Q: 1.1,
-      start: now,
-      dur: 0.44,
-      attack: 0.016,
-      gain: 0.46 * scale
-    });
-    // Rising underwater bubble glug
-    [0.02, 0.09, 0.17].forEach((delay, idx) => {
-      playSimpleTone(audioCtx, {
-        type: 'sine',
-        freqStart: 190 + idx * 45,
-        freqEnd: 460 + idx * 75,
-        start: now + delay,
-        dur: 0.075,
-        attack: 0.006,
-        gain: 0.11 * scale
-      });
-    });
+      },
+      () => {
+        playFilteredNoise(audioCtx, {
+          filterType: 'lowpass',
+          freqStart: 1200,
+          freqEnd: 240,
+          Q: 0.8,
+          start: audioCtx.currentTime,
+          dur: 0.85,
+          attack: 0.025,
+          gain: 0.55 * scale
+        });
+      }
+    );
   }
 
   /* ========================================================================
-     4. SINKING — LAYERED SECONDARY DETONATION, HULL COLLAPSE & OCEAN ENGULF
+     4. SINKING — MASSIVE FULL-DURATION MAGAZINE BLAST, HULL COLLAPSE & OCEAN SURGE
      ======================================================================== */
 
   function playSunk(styleArg) {
     const audioCtx = ensureContext();
     if (!audioCtx) return;
     const style = resolveStyle(styleArg);
-    const now = audioCtx.currentTime + 0.06;
     const isModern = style === 'modern';
+    const now = audioCtx.currentTime + 0.06;
 
-    // 1. Heavy secondary magazine detonation (pitched-down real explosion)
-    const playedExpl = playSample(audioCtx, 'explosion', {
-      start: now,
-      gain: 0.95,
-      rate: isModern ? 0.78 : 0.68
-    });
-    // 2. Era-matched hull collapse (shattering masts vs steel buckling)
+    // 1. Massive 2.7s thunderous magazine detonation (with universal WAV fallback)
+    playSample(
+      audioCtx,
+      'sunkBoom',
+      {
+        delay: 0.06,
+        gain: 0.96,
+        rate: isModern ? 1.0 : 0.92
+      },
+      () => {
+        playSample(audioCtx, 'shipHit', { delay: 0.06, gain: 0.95, rate: 0.72 });
+      }
+    );
+
+    // 2. Era-matched collapsing hull (shattering masts vs steel buckling)
     playSample(audioCtx, isModern ? 'metalCrash' : 'woodCrash', {
-      start: now + 0.08,
-      gain: 0.85,
+      delay: 0.14,
+      gain: 0.88,
       rate: 0.82
     });
-    // 3. Deep engulfing ocean rush (slow heavy water surge)
+
+    // 3. Slow, heavy ocean engulfing splash as the vessel goes under
     playSample(audioCtx, 'waterSplash', {
-      start: now + 0.28,
-      gain: 0.78,
-      rate: 0.66,
-      lowpass: 1400
+      delay: 0.36,
+      gain: 0.82,
+      rate: 0.72
     });
 
-    if (!playedExpl) {
-      playFilteredNoise(audioCtx, {
-        filterType: 'lowpass',
-        freqStart: isModern ? 1800 : 1000,
-        freqEnd: 80,
-        start: now,
-        dur: 0.92,
-        attack: 0.012,
-        gain: 0.68,
-        saturate: true
-      });
-    }
-
-    // 4. Solemn double naval horn / klaxon toll
+    // 4. Solemn double naval horn / ship bell toll
     const hornNotes = isModern ? [233.08, 174.61] : [196.0, 146.83];
     hornNotes.forEach((freq, idx) => {
-      const t = now + 0.18 + idx * 0.26;
+      const t = now + 0.24 + idx * 0.28;
       const osc = audioCtx.createOscillator();
       osc.type = isModern ? 'sawtooth' : 'triangle';
       const lp = audioCtx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(isModern ? 640 : 540, t);
+      lp.frequency.setValueAtTime(isModern ? 620 : 520, t);
       const gain = audioCtx.createGain();
       osc.frequency.setValueAtTime(freq, t);
-      osc.frequency.linearRampToValueAtTime(freq * 0.89, t + 0.4);
+      osc.frequency.linearRampToValueAtTime(freq * 0.89, t + 0.44);
       gain.gain.setValueAtTime(0.0008, t);
-      gain.gain.linearRampToValueAtTime(0.16, t + 0.04);
-      gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.44);
+      gain.gain.linearRampToValueAtTime(0.15, t + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.48);
       osc.connect(lp);
       lp.connect(gain);
       gain.connect(bus.dry);
       osc.start(t);
-      osc.stop(t + 0.46);
+      osc.stop(t + 0.5);
     });
   }
 
@@ -654,7 +626,7 @@
 
   global.Battleship = global.Battleship || {};
   global.Battleship.Audio = {
-    SAMPLE_URLS,
+    SAMPLE_KEYS,
     isMuted,
     setMuted,
     toggleMute,
