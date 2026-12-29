@@ -19,17 +19,17 @@
     let lastFrameTime = 0;
 
     function createWaveGifSlot(staggeredAge) {
-      const spanCells = 1.25 + Math.random() * 0.72; // 1.25 to 1.97 grid squares wide
-      const maxLife = 3600 + Math.random() * 2400;
+      const spanCells = 1.3 + Math.random() * 0.7; // 1.3 to 2.0 grid squares wide
+      const maxLife = 8500 + Math.random() * 5500; // Slow, calm 8.5s - 14s open-ocean swell cycle
       const flip = Math.random() < 0.45 ? -1 : 1;
       return {
         xPct: 6 + Math.random() * 82,
         yPct: 7 + Math.random() * 82,
         wPct: spanCells * 5, // 20x20 grid -> 5% per square
-        driftXPct: (0.65 + Math.random() * 0.75) * flip,
-        driftYPct: (Math.random() - 0.5) * 0.35,
+        driftXPct: (0.45 + Math.random() * 0.55) * flip,
+        driftYPct: (Math.random() - 0.5) * 0.3,
         flip,
-        tiltDeg: (Math.random() - 0.5) * 9,
+        tiltDeg: (Math.random() - 0.5) * 7,
         age: staggeredAge ? Math.random() * maxLife : 0,
         maxLife,
         el: null
@@ -81,7 +81,7 @@
         wv.el.style.left = `${curX.toFixed(2)}%`;
         wv.el.style.top = `${curY.toFixed(2)}%`;
         wv.el.style.width = `${wv.wPct.toFixed(2)}%`;
-        wv.el.style.opacity = (env * 0.78).toFixed(3);
+        wv.el.style.opacity = (env * 0.68).toFixed(3);
         wv.el.style.transform = `translate(-50%, -50%) scaleX(${wv.flip}) rotate(${wv.tiltDeg.toFixed(1)}deg)`;
       }
     }
@@ -172,7 +172,7 @@
         dir,
         scale,
         age: 0,
-        duration: kind === 'dolphin' ? 2600 : 5200
+        duration: kind === 'dolphin' ? 5400 : 10800
       };
     }
 
