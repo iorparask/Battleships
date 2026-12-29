@@ -513,7 +513,9 @@
         delay: 0.016,
         gain: 0.92 * scale,
         rate: randRange(0.92, 1.04),
-        lowpass: 2600
+        lowpass: 2600,
+        fadeStart: 0.58,
+        duration: 1.05
       },
       () => {
         // Universal WAV fallback for iOS Safari
@@ -521,7 +523,9 @@
           delay: 0.016,
           gain: 0.82 * scale,
           rate: randRange(0.84, 0.94),
-          lowpass: 1800
+          lowpass: 1800,
+          fadeStart: 0.68,
+          duration: 1.15
         });
       }
     );
