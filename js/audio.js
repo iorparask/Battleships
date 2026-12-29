@@ -8,6 +8,7 @@
 
   const SAMPLE_KEYS = Object.freeze([
     'classicFire',
+    'classicBass',
     'modernFire',
     'modernCrack',
     'classicHitBoom',
@@ -193,6 +194,14 @@
     }
 
     let chain = src;
+    if (opts && opts.lowshelfGain) {
+      const ls = audioCtx.createBiquadFilter();
+      ls.type = 'lowshelf';
+      ls.frequency.value = opts.lowshelfFreq || 140;
+      if (ls.gain) ls.gain.value = opts.lowshelfGain;
+      chain.connect(ls);
+      chain = ls;
+    }
     if (opts && opts.lowpass) {
       const lp = audioCtx.createBiquadFilter();
       lp.type = 'lowpass';
@@ -379,18 +388,17 @@
     const scale = opts && typeof opts.intensity === 'number' ? opts.intensity : 1.0;
 
     if (style === 'modern') {
-      // Layer massive real battleship turret blast (stopping cleanly before embedded whistle) + sharp supersonic crack!
+      // Crisp, blistering high-velocity modern naval turret crack-boom
       playSample(
         audioCtx,
         'modernFire',
         {
-          gain: 0.92 * scale,
-          rate: randRange(0.96, 1.05),
-          fadeStart: 1.12,
-          duration: 1.32
+          gain: 0.9 * scale,
+          rate: randRange(1.03, 1.11),
+          fadeStart: 1.05,
+          duration: 1.24
         },
         () => {
-          // iOS Safari fallback if OGG unsupported: use full universal WAV ship-hit boom pitched for artillery punch
           playSample(audioCtx, 'shipHit', {
             gain: 0.78 * scale,
             rate: randRange(1.22, 1.34)
@@ -398,28 +406,39 @@
         }
       );
       playSample(audioCtx, 'modernCrack', {
-        gain: 0.48 * scale,
-        rate: randRange(0.97, 1.06)
+        gain: 0.56 * scale,
+        rate: randRange(0.98, 1.08)
       });
       return;
     }
 
-    // Classic: full natural ~1.8s 19th-century black-powder cannon roar
+    // Classic: heavy, deep-bass 19th-century 36-pounder black-powder cannon roar (ZERO pistol snap!)
     playSample(
       audioCtx,
       'classicFire',
       {
-        gain: 0.98 * scale,
-        rate: randRange(0.94, 1.04)
+        gain: 0.94 * scale,
+        rate: randRange(0.76, 0.84),
+        lowshelfFreq: 145,
+        lowshelfGain: 8.5,
+        lowpass: 1450,
+        fadeStart: 1.36,
+        duration: 1.62
       },
       () => {
         playSample(audioCtx, 'shipHit', {
-          gain: 0.8 * scale,
-          rate: randRange(0.86, 0.94),
-          lowpass: 1400
+          gain: 0.84 * scale,
+          rate: randRange(0.78, 0.86),
+          lowpass: 1200
         });
       }
     );
+    // Chest-rattling black-powder sub-bass cannon punch (universal WAV!)
+    playSample(audioCtx, 'classicBass', {
+      gain: 0.62 * scale,
+      rate: randRange(0.92, 1.04),
+      lowpass: 650
+    });
   }
 
   /* ========================================================================

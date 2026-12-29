@@ -350,23 +350,23 @@ body.edition-salvo .peg--miss {
   border-width: clamp(1.2px, calc(var(--cell-size) * 0.065), 2.5px);
 }
 
-/* True 32-bit RGBA volumetric animated fire WebP (smooth 8-bit alpha, zero black box in any stacking context!) */
+/* True 32-bit RGBA volumetric animated fire WebP — compact so sunken ship hulls stay clearly visible! */
 .hit-flame-gif {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 150%;
-  height: 170%;
-  transform: translate(-50%, -70%);
+  width: 90%;
+  height: 106%;
+  transform: translate(-50%, -62%);
   object-fit: contain;
   pointer-events: none;
   z-index: 2;
 }
 
 .peg-slot--sunk-fire .hit-flame-gif {
-  width: 180%;
-  height: 205%;
-  transform: translate(-50%, -74%);
+  width: 100%;
+  height: 120%;
+  transform: translate(-50%, -66%);
 }
 
 /* ---------- Photorealistic Raster PNG Ship Sprites & Team Waterlines ---------- */
@@ -440,7 +440,7 @@ body.edition-salvo .placed-ship {
 }
 
 .ship-sprite--sunk .ship-sprite-img {
-  filter: drop-shadow(0 0 8px rgba(255, 86, 18, 0.9)) brightness(0.68) contrast(1.12) saturate(0.76);
+  filter: drop-shadow(0 0 7px rgba(255, 86, 18, 0.85)) brightness(0.8) contrast(1.1) saturate(0.82);
 }
 
 /* Player-colored hull waterline stripe (Blue for Player 1, Red for Player 2) */

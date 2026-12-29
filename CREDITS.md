@@ -9,14 +9,15 @@ All photographic textures, ship sprites, and fire animation frames in `assets/` 
 
 ## Sound Effects (bundled in `js/sfx-data.js`)
 Pre-bundled as Base64 inside `js/sfx-data.js` for zero-CORS playback across `file://`, HTTPS, offline PWA, and Android APK:
-- **CC0 1.0 Public Domain** (`lavender-cc0-sounds` via [Robj1925/free-sfx-library](https://github.com/Robj1925/free-sfx-library)):
-  - `classicFire`: `25-CC0-bang-sfx/cannon_02.ogg`
+- **CC0 1.0 Public Domain** (`lavender-cc0-sounds` via [Robj1925/free-sfx-library](https://github.com/Robj1925/free-sfx-library) & [wyzowl/sfx-kit](https://github.com/wyzowl/sfx-kit)):
+  - `classicBass`: `wyzowl/sfx-kit` `booms-and-bass/boom-hit-strong.wav` (resampled mono 22.05 kHz WAV)
   - `modernCrack`: `25-CC0-bang-sfx/bang_04.ogg`
   - `classicHitBoom`: `sci-fi-sounds/Audio/explosionCrunch_001.ogg`
   - `woodCrash`: `100-CC0-wood-metal-SFX/wood_breaking_01.ogg`
   - `metalCrash`: `75-cc0-breaking-falling-hit-sfx/bfh1_metal_hit_02.ogg`
 - **MIT License** ([Aaron-RN/JS-BattleShips-V2](https://github.com/Aaron-RN/JS-BattleShips-V2)):
-  - `modernFire`: `src/audio/sfx/fx_fire2.ogg` (blast segment)
+  - `classicFire`: `src/audio/sfx/fx_fire3.ogg` (deep bass-boosted black-powder blast segment)
+  - `modernFire`: `src/audio/sfx/fx_fire2.ogg` (crisp modern blast segment)
   - `shipHit`: `src/audio/sfx/fx_shipHit.wav` (resampled mono 22.05 kHz WAV)
   - `waterSplash`: `src/audio/sfx/fx_Splash.wav` (resampled mono 22.05 kHz WAV)
 - **Public Domain** (Wikimedia Commons):
