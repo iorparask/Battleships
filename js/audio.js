@@ -225,16 +225,21 @@
 
     if (opts && opts.fadeStart && opts.duration) {
       gain.gain.setValueAtTime(Math.max(0.001, vol), t0 + opts.fadeStart);
-      gain.gain.exponentialRampToValueAtTime(0.0008, t0 + opts.duration);
+      if (opts.fadeTau && typeof gain.gain.setTargetAtTime === 'function') {
+        // True natural acoustic exponential decay (zero abrupt cutoff regardless of playbackRate!)
+        gain.gain.setTargetAtTime(0.0001, t0 + opts.fadeStart, opts.fadeTau);
+      } else {
+        gain.gain.exponentialRampToValueAtTime(0.0008, t0 + opts.duration);
+      }
     }
 
     chain.connect(gain);
     gain.connect(bus.dry);
 
+    src.start(t0, opts && opts.offset ? opts.offset : 0);
     if (opts && opts.duration) {
-      src.start(t0, opts.offset || 0, opts.duration + 0.02);
-    } else {
-      src.start(t0, opts && opts.offset ? opts.offset : 0);
+      // Stop in wall-clock AudioContext time strictly AFTER the fade finishes (immune to playbackRate!)
+      src.stop(t0 + opts.duration + 0.05);
     }
     return true;
   }
@@ -514,8 +519,9 @@
         gain: 0.92 * scale,
         rate: randRange(0.92, 1.04),
         lowpass: 2600,
-        fadeStart: 0.58,
-        duration: 1.05
+        fadeStart: 0.78,
+        fadeTau: 0.24,
+        duration: 1.65
       },
       () => {
         // Universal WAV fallback for iOS Safari
@@ -524,8 +530,9 @@
           gain: 0.82 * scale,
           rate: randRange(0.84, 0.94),
           lowpass: 1800,
-          fadeStart: 0.68,
-          duration: 1.15
+          fadeStart: 0.82,
+          fadeTau: 0.24,
+          duration: 1.65
         });
       }
     );
