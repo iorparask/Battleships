@@ -228,9 +228,8 @@
     const bounds = Rules.getRotationBounds(shipId, displayRot);
 
     const pitch = 10;
-    const pad = 1;
-    const w = bounds.cols * pitch + pad * 2;
-    const h = bounds.rows * pitch + pad * 2;
+    const w = bounds.cols * pitch;
+    const h = bounds.rows * pitch;
 
     const fill = isSunk
       ? 'rgba(248, 113, 113, 0.55)'
@@ -245,14 +244,15 @@
 
     let rects = '';
     for (let i = 0; i < offsets.length; i++) {
-      const x = pad + offsets[i].dc * pitch + 1;
-      const y = pad + offsets[i].dr * pitch + 1;
-      rects += `<rect x="${x}" y="${y}" width="8" height="8" rx="1.6" fill="${fill}" stroke="${stroke}" stroke-width="1"/>`;
+      const x = offsets[i].dc * pitch + 1;
+      const y = offsets[i].dr * pitch + 1;
+      rects += `<rect x="${x}" y="${y}" width="8" height="8" rx="1.5" fill="${fill}" stroke="${stroke}" stroke-width="1"/>`;
     }
 
     return (
       `<svg class="fleet-shape-svg${isSunk ? ' fleet-shape-svg--sunk' : ''}" ` +
-      `viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">` +
+      `style="--shape-cols:${bounds.cols};--shape-rows:${bounds.rows};" ` +
+      `viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">` +
       rects +
       `</svg>`
     );

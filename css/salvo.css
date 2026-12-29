@@ -15,6 +15,7 @@ body.edition-salvo {
   );
   --header-size: clamp(16px, calc(var(--cell-size) * 0.72), 26px);
   --fleet-rail-w: clamp(54px, calc(var(--cell-size) * 2.35), 86px);
+  --shape-sq: clamp(6px, min(calc(var(--cell-size) * 0.36), calc((var(--fleet-rail-w) - 12px) / 5.55)), 12px);
   --dock-ship-h: clamp(22px, calc(var(--cell-size) * 1.05), 34px);
 }
 
@@ -695,9 +696,9 @@ body.edition-salvo .fleet-rail-item {
 
 .fleet-shape-svg {
   display: block;
-  width: auto;
-  height: clamp(7px, calc(var(--cell-size) * 0.46), 15px);
-  max-width: 92%;
+  width: calc(var(--shape-sq) * var(--shape-cols, 1));
+  height: calc(var(--shape-sq) * var(--shape-rows, 1));
+  flex-shrink: 0;
   filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.65));
 }
 
@@ -1114,8 +1115,9 @@ body.edition-salvo .dock-ship-svg-box {
   }
 
   body.edition-salvo .fleet-shape-svg {
-    height: clamp(6px, 1.3vh, 10px);
-    max-width: 94%;
+    --shape-sq: clamp(3.4px, 0.9vw, 4.8px);
+    width: calc(var(--shape-sq) * var(--shape-cols, 1));
+    height: calc(var(--shape-sq) * var(--shape-rows, 1));
   }
 
   body.edition-salvo .fleet-rail-item--sunk::after {
