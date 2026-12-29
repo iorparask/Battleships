@@ -18,22 +18,72 @@
     let running = false;
     let lastFrameTime = 0;
 
-    function createWaveGifSlot(staggeredAge) {
-      const spanCells = 1.3 + Math.random() * 0.7; // 1.3 to 2.0 grid squares wide
-      const maxLife = 8500 + Math.random() * 5500; // Slow, calm 8.5s - 14s open-ocean swell cycle
-      const flip = Math.random() < 0.45 ? -1 : 1;
+    const MAX_ACTIVE_WAVES = 5;
+
+    function createIdleWaveSlot(slotIndex, el) {
       return {
-        xPct: 6 + Math.random() * 82,
-        yPct: 7 + Math.random() * 82,
-        wPct: spanCells * 5, // 20x20 grid -> 5% per square
-        driftXPct: (0.45 + Math.random() * 0.55) * flip,
-        driftYPct: (Math.random() - 0.5) * 0.3,
-        flip,
-        tiltDeg: (Math.random() - 0.5) * 7,
-        age: staggeredAge ? Math.random() * maxLife : 0,
-        maxLife,
-        el: null
+        slotIndex,
+        active: false,
+        xPct: 50,
+        yPct: 50,
+        wPct: 7.5,
+        driftXPct: 0,
+        driftYPct: 0,
+        flip: 1,
+        tiltDeg: 0,
+        age: 0,
+        maxLife: 10000,
+        peakOpacity: 0.65,
+        el: el || null
       };
+    }
+
+    function activateWaveSlot(slot, activeWaves, initialProgress) {
+      const spanCells = 1.25 + Math.random() * 0.72; // 1.25 to 1.97 grid squares wide
+      const maxLife = 7500 + Math.random() * 6000; // Calm 7.5s - 13.5s open-ocean swell cycle
+      const flip = Math.random() < 0.45 ? -1 : 1;
+
+      // Pick a random spot nicely separated from other currently active waves
+      let xPct = 8 + Math.random() * 82;
+      let yPct = 8 + Math.random() * 82;
+      for (let tries = 0; tries < 14; tries++) {
+        const cx = 8 + Math.random() * 82;
+        const cy = 8 + Math.random() * 82;
+        const farEnough = activeWaves.every(
+          (o) => !o.active || Math.hypot(o.xPct - cx, o.yPct - cy) >= 16
+        );
+        xPct = cx;
+        yPct = cy;
+        if (farEnough) break;
+      }
+
+      slot.active = true;
+      slot.xPct = xPct;
+      slot.yPct = yPct;
+      slot.wPct = spanCells * 5; // 20x20 grid -> 5% per square
+      slot.driftXPct = (0.45 + Math.random() * 0.6) * flip;
+      slot.driftYPct = (Math.random() - 0.5) * 0.35;
+      slot.flip = flip;
+      slot.tiltDeg = (Math.random() - 0.5) * 7;
+      slot.maxLife = maxLife;
+      slot.age = typeof initialProgress === 'number' ? initialProgress * maxLife : 0;
+      slot.peakOpacity = 0.58 + Math.random() * 0.14;
+
+      if (slot.el) {
+        // Assign fixed per-slot URL lazily on first activation so each of the 5 slots starts its
+        // own independent GIF decoder clock at a different random time with zero repeated fetches.
+        if (!slot.el.dataset.slotSrc) {
+          slot.el.dataset.slotSrc = `assets/wave.gif?slot=${slot.slotIndex}`;
+          slot.el.src = slot.el.dataset.slotSrc;
+        }
+        slot.el.style.opacity = '0';
+      }
+    }
+
+    function nextWaveSpawnDelay(activeCount) {
+      if (activeCount <= 1) return 650 + Math.random() * 950;   // Keep ocean continuously alive
+      if (activeCount <= 3) return 1400 + Math.random() * 1900; // Organic staggered rhythm
+      return 2300 + Math.random() * 2600;                       // Gentle ebb near max 5 cap
     }
 
     function ensureWaveGifLayer(sea) {
@@ -44,35 +94,42 @@
       sea.canvas.parentElement.insertBefore(layer, sea.canvas);
       sea.wavesLayer = layer;
 
-      const waveCount = 5;
       sea.waves = [];
-      for (let i = 0; i < waveCount; i++) {
-        const slot = createWaveGifSlot(true);
+      for (let i = 0; i < MAX_ACTIVE_WAVES; i++) {
         const img = document.createElement('img');
         img.className = 'sea-wave-gif';
-        img.src = 'assets/wave.gif';
         img.alt = '';
         img.draggable = false;
         img.decoding = 'async';
         img.style.opacity = '0';
         layer.appendChild(img);
-        slot.el = img;
+        const slot = createIdleWaveSlot(i, img);
         sea.waves.push(slot);
       }
+
+      // Seed 2-3 staggered initial waves at spread-out phases so motion is continuous immediately
+      const seedPhases = [0.22, 0.58, 0.82];
+      const seedCount = Math.random() < 0.5 ? 2 : 3;
+      for (let i = 0; i < seedCount; i++) {
+        activateWaveSlot(sea.waves[i], sea.waves, seedPhases[i]);
+      }
+      sea.nextWaveInMs = 900 + Math.random() * 1400;
     }
 
     function updateWaveGifSlots(sea, dtMs) {
       if (!sea.waves || sea.waves.length === 0) return;
+
+      let activeCount = 0;
       for (let i = 0; i < sea.waves.length; i++) {
         const wv = sea.waves[i];
+        if (!wv.active) continue;
         wv.age += dtMs;
         if (wv.age >= wv.maxLife) {
-          const fresh = createWaveGifSlot(false);
-          fresh.el = wv.el;
-          sea.waves[i] = fresh;
-          if (fresh.el) fresh.el.style.opacity = '0';
+          wv.active = false;
+          if (wv.el) wv.el.style.opacity = '0';
           continue;
         }
+        activeCount++;
         if (!wv.el) continue;
         const p = wv.age / wv.maxLife;
         const env = Math.sin(p * Math.PI);
@@ -81,8 +138,24 @@
         wv.el.style.left = `${curX.toFixed(2)}%`;
         wv.el.style.top = `${curY.toFixed(2)}%`;
         wv.el.style.width = `${wv.wPct.toFixed(2)}%`;
-        wv.el.style.opacity = (env * 0.68).toFixed(3);
+        wv.el.style.opacity = (env * wv.peakOpacity).toFixed(3);
         wv.el.style.transform = `translate(-50%, -50%) scaleX(${wv.flip}) rotate(${wv.tiltDeg.toFixed(1)}deg)`;
+      }
+
+      // Independent random-interval wave spawner (strictly capped at MAX_ACTIVE_WAVES = 5 per sea)
+      if (activeCount < MAX_ACTIVE_WAVES) {
+        sea.nextWaveInMs -= dtMs;
+        if (sea.nextWaveInMs <= 0) {
+          const idleSlot = sea.waves.find((s) => !s.active);
+          if (idleSlot) {
+            activateWaveSlot(idleSlot, sea.waves, 0);
+            activeCount++;
+          }
+          sea.nextWaveInMs = nextWaveSpawnDelay(activeCount);
+        }
+      } else {
+        // Once all 5 slots are active, wait a fresh random beat after one finishes
+        sea.nextWaveInMs = Math.max(sea.nextWaveInMs, 800 + Math.random() * 1400);
       }
     }
 
@@ -124,6 +197,7 @@
       h: 0,
       dpr: 1,
       waves: [],
+      nextWaveInMs: 1200 + idx * 900,
       buoys: [],
       creature: null,
       nextCreatureAt: 5500 + idx * 8000 + Math.random() * 9000

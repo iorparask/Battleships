@@ -1,4 +1,4 @@
-const CACHE_NAME = 'battleships-cache-20261229.7';
+const CACHE_NAME = 'battleships-cache-20261229.8';
 const ASSETS = [
   './',
   './index.html',
@@ -82,14 +82,16 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(event.request, { cache: 'no-cache' })
       .then((response) => {
-        if (response && response.status === 200 && response.type === 'basic') {
+        if (response && response.status === 200 && response.type === 'basic' && !reqUrl.search) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
         }
         return response;
       })
       .catch(() =>
-        caches.match(event.request).then((cached) => cached || caches.match('./index.html'))
+        caches
+          .match(event.request, { ignoreSearch: true })
+          .then((cached) => cached || caches.match('./index.html'))
       )
   );
 });
