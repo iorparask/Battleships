@@ -497,6 +497,7 @@ body.edition-salvo .placed-ship {
 }
 
 .sub-periscope-mast--classic {
+  height: 80%;
   background: linear-gradient(180deg, #f3cb73 0%, #b87430 60%, #5c3010 100%);
 }
 

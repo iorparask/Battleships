@@ -40,12 +40,12 @@
     }),
     classic: Object.freeze({
       carrier:    { w: 86, h: 112, fit: 'fill',    pos: '50% 96%' },
-      battleship: { w: 96, h: 168, fit: 'fill',    pos: '50% 100%' },
-      cruiser:    { w: 92, h: 172, fit: 'fill',    pos: '50% 100%' },
+      battleship: { w: 96, h: 178, fit: 'fill',    pos: '50% 100%' },
+      cruiser:    { w: 94, h: 184, fit: 'fill',    pos: '50% 100%' },
       destroyer:  { w: 82, h: 160, fit: 'contain', pos: '50% 100%' },
       patrol:     { w: 94, h: 146, fit: 'contain', pos: '50% 100%' },
-      corvette:   { w: 92, h: 102, fit: 'contain', pos: '50% 96%' },
-      submarine:  { w: 96, h: 40,  fit: 'contain', pos: '50% 100%' }
+      corvette:   { w: 92, h: 106, fit: 'contain', pos: '50% 100%' },
+      submarine:  { w: 96, h: 36,  fit: 'contain', pos: '50% 100%' }
     })
   });
 
