@@ -5,7 +5,7 @@
     global.Battleship;
   const { PHASES } = SalvoState;
 
-  const APP_VERSION = '20261229.2';
+  const APP_VERSION = '20261229.3';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -380,6 +380,9 @@
     const valid = style === 'modern' ? 'modern' : 'classic';
     activeFleetStyle = valid;
     cannonFX.setCannonStyle(valid);
+    if (Audio && typeof Audio.setStyle === 'function') {
+      Audio.setStyle(valid);
+    }
 
     document.querySelectorAll('.cannon-opt-btn').forEach((btn) => {
       const isActive = btn.dataset.cannon === valid;

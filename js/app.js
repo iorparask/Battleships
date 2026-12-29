@@ -4,7 +4,7 @@
   const { Rules, Placement, State, AI, ShipsSVG, Audio, CannonFX } = global.Battleship;
   const { PHASES } = State;
 
-  const APP_VERSION = '20261229.2';
+  const APP_VERSION = '20261229.3';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -533,6 +533,9 @@
   function applyFleetStyle(style, persist) {
     activeFleetStyle = style === 'modern' ? 'modern' : 'classic';
     cannonFX.setCannonStyle(activeFleetStyle);
+    if (Audio && typeof Audio.setStyle === 'function') {
+      Audio.setStyle(activeFleetStyle);
+    }
     if (persist) {
       try {
         localStorage.setItem(ERA_STORAGE_KEY, activeFleetStyle);

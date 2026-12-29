@@ -78,6 +78,10 @@
 
     function setCannonStyle(style) {
       cannonStyle = style === 'modern' ? 'modern' : 'classic';
+      const audio = AudioFX();
+      if (audio && typeof audio.setStyle === 'function') {
+        audio.setStyle(cannonStyle);
+      }
       renderParked();
       return cannonStyle;
     }
@@ -890,8 +894,8 @@
             spawnMuzzleFX();
             const audio = AudioFX();
             if (audio) {
-              audio.playCannonFire();
-              audio.playWhistle(T_FLIGHT_DUR);
+              audio.playCannonFire(cannonStyle);
+              audio.playWhistle(T_FLIGHT_DUR, cannonStyle);
             }
           }
 
@@ -905,12 +909,12 @@
             if (isHit) {
               spawnHitFX();
               if (audio) {
-                audio.playHit();
-                if (isSunk) audio.playSunk();
+                audio.playHit(cannonStyle);
+                if (isSunk) audio.playSunk(cannonStyle);
               }
             } else {
               spawnMissFX();
-              if (audio) audio.playMiss();
+              if (audio) audio.playMiss(cannonStyle);
             }
           }
 
@@ -1378,7 +1382,7 @@
               }
               if (audio && elapsed - lastFireSfx >= 165) {
                 lastFireSfx = elapsed;
-                audio.playCannonFire();
+                audio.playCannonFire(cannonStyle, { intensity: 0.76 });
               }
             }
             if (!shot.impacted && elapsed >= shot.impactAt) {
@@ -1390,18 +1394,18 @@
                 spawnSalvoHit(shot);
                 if (audio) {
                   if (shot.isSunk) {
-                    audio.playSunk();
+                    audio.playSunk(cannonStyle);
                     lastHitSfx = elapsed;
                   } else if (elapsed - lastHitSfx >= 95) {
                     lastHitSfx = elapsed;
-                    audio.playHit();
+                    audio.playHit(cannonStyle, { intensity: 0.82 });
                   }
                 }
               } else {
                 spawnSalvoMiss(shot);
                 if (audio && elapsed - lastMissSfx >= 110) {
                   lastMissSfx = elapsed;
-                  audio.playMiss();
+                  audio.playMiss(cannonStyle, { intensity: 0.82 });
                 }
               }
             }
