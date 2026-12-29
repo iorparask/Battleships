@@ -1,4 +1,4 @@
-const CACHE_NAME = 'battleships-cache-20261229.10';
+const CACHE_NAME = 'battleships-cache-20261229.11';
 const ASSETS = [
   './',
   './index.html',
@@ -24,6 +24,8 @@ const ASSETS = [
   './js/salvo-app.js',
   './assets/ocean-400m.jpg',
   './assets/wave.gif',
+  './assets/wave-2.gif',
+  './assets/wave-3.gif',
   './assets/fire.webp',
   './assets/ships/modern-carrier.png',
   './assets/ships/modern-battleship.png',

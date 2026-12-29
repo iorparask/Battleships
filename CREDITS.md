@@ -4,7 +4,7 @@ All photographic textures, ship sprites, and fire animation frames in `assets/` 
 
 ## Ocean Surface, Animated Waves & Fire
 - `assets/ocean-400m.jpg`: Derived from *Atlantic Ocean surface* (Wikimedia Commons, **CC0 / Public Domain**), seamlessly tiled and contrast-reduced for ~400m aerial proportion.
-- `assets/wave.gif`: 18-frame slow-rolling ocean swell GIF textured from *Atlantic Ocean surface* (CC0 / Public Domain).
+- `assets/wave.gif`, `assets/wave-2.gif`, `assets/wave-3.gif`: Three distinct 18-frame slow-rolling ocean swell GIFs textured from *Atlantic Ocean surface* (CC0 / Public Domain).
 - `assets/fire.webp`: 45-frame true 32-bit RGBA animated WebP derived from *Blender volumetric fire simulation* (Wikimedia Commons, **CC BY-SA**), alpha-extracted with continuous 8-bit emission transparency.
 
 ## Sound Effects (bundled in `js/sfx-data.js`)

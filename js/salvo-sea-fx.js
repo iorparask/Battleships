@@ -17,8 +17,10 @@
     let rafId = null;
     let running = false;
     let lastFrameTime = 0;
+    let eraStyle = 'classic'; // 'classic' (19th C. wooden/brass buoys) | 'modern' (steel LED buoys)
 
     const MAX_ACTIVE_WAVES = 5;
+    const WAVE_VARIANTS = ['assets/wave.gif', 'assets/wave-2.gif', 'assets/wave-3.gif'];
 
     function createIdleWaveSlot(slotIndex, el) {
       return {
@@ -70,10 +72,11 @@
       slot.peakOpacity = 0.58 + Math.random() * 0.14;
 
       if (slot.el) {
-        // Assign fixed per-slot URL lazily on first activation so each of the 5 slots starts its
-        // own independent GIF decoder clock at a different random time with zero repeated fetches.
+        // Assign one of 3 distinct wave variants + fixed per-slot query lazily on first activation
+        // so all 5 slots keep independent GIF clocks & varied wave silhouettes with zero repeated fetches.
         if (!slot.el.dataset.slotSrc) {
-          slot.el.dataset.slotSrc = `assets/wave.gif?slot=${slot.slotIndex}`;
+          const variant = WAVE_VARIANTS[slot.slotIndex % WAVE_VARIANTS.length];
+          slot.el.dataset.slotSrc = `${variant}?slot=${slot.slotIndex}`;
           slot.el.src = slot.el.dataset.slotSrc;
         }
         slot.el.style.opacity = '0';
@@ -251,10 +254,236 @@
     }
 
     /**
-     * Draws a realistic bobbing steel maritime navigation buoy with water ripples,
+     * Draws an authentic 19th-century maritime buoy matching the Classic sailing era:
+     *  - 'red'    -> Iron-hooped weathered oak cask buoy with spar pole & fluttering crimson pennant
+     *  - 'yellow' -> Riveted bronze/iron Bell Buoy with wrought-iron belfry & swinging antique brass bell
+     *  - 'green'  -> Tarred-oak & oxidized-brass channel buoy with warm flickering oil-lamp lantern
+     */
+    function drawClassicBuoy(ctx, b, cellSize, elapsedMs) {
+      const s = Math.max(0.55, Math.min(1.18, cellSize / 24));
+      const bobY = Math.sin(elapsedMs * 0.0024 + b.phase) * 1.9 * s;
+      const tilt = Math.sin(elapsedMs * 0.0018 + b.phase * 1.4) * 0.16;
+      const rippleP = ((elapsedMs * 0.0004 + b.phase) % 1 + 1) % 1;
+
+      ctx.save();
+      ctx.translate(b.x, b.y);
+
+      // Concentric surface water ripple
+      ctx.beginPath();
+      ctx.ellipse(0, 4 * s, (6.5 + rippleP * 13) * s, (2.5 + rippleP * 5.2) * s, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(232, 248, 255, ${(1 - rippleP) * 0.4})`;
+      ctx.lineWidth = 1.15 * s;
+      ctx.stroke();
+
+      // Drop shadow on water
+      ctx.beginPath();
+      ctx.ellipse(1.5 * s, 4.5 * s, 7.2 * s, 3 * s, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(4, 20, 40, 0.44)';
+      ctx.fill();
+
+      ctx.translate(0, bobY);
+      ctx.rotate(tilt);
+
+      if (b.kind === 'red') {
+        // 1. Iron-Hooped Oak Cask Buoy + Wooden Spar & Fluttering Pennant
+        const woodGrad = ctx.createLinearGradient(-7 * s, 0, 7 * s, 0);
+        woodGrad.addColorStop(0, '#3D220E');
+        woodGrad.addColorStop(0.35, '#8F5B32');
+        woodGrad.addColorStop(0.7, '#6B3F1E');
+        woodGrad.addColorStop(1, '#2E1708');
+
+        // Bulging oak barrel body
+        ctx.beginPath();
+        ctx.moveTo(-6.4 * s, 3.4 * s);
+        ctx.quadraticCurveTo(-7.6 * s, 0.2 * s, -5.6 * s, -3.2 * s);
+        ctx.quadraticCurveTo(0, -4.4 * s, 5.6 * s, -3.2 * s);
+        ctx.quadraticCurveTo(7.6 * s, 0.2 * s, 6.4 * s, 3.4 * s);
+        ctx.quadraticCurveTo(0, 5.4 * s, -6.4 * s, 3.4 * s);
+        ctx.closePath();
+        ctx.fillStyle = woodGrad;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(22, 11, 4, 0.8)';
+        ctx.lineWidth = 0.9 * s;
+        ctx.stroke();
+
+        // Blackened wrought-iron barrel hoops
+        ctx.strokeStyle = '#1E242B';
+        ctx.lineWidth = 1.35 * s;
+        ctx.beginPath();
+        ctx.moveTo(-6.5 * s, 1.4 * s);
+        ctx.quadraticCurveTo(0, 2.7 * s, 6.5 * s, 1.4 * s);
+        ctx.moveTo(-6.1 * s, -1.5 * s);
+        ctx.quadraticCurveTo(0, -0.3 * s, 6.1 * s, -1.5 * s);
+        ctx.stroke();
+
+        // Oak spar mast + fluttering weathered crimson/gold maritime pennant
+        ctx.strokeStyle = '#4A2B13';
+        ctx.lineWidth = 1.5 * s;
+        ctx.beginPath();
+        ctx.moveTo(0, -3.4 * s);
+        ctx.lineTo(0, -13.2 * s);
+        ctx.stroke();
+
+        const flutter = Math.sin(elapsedMs * 0.0055 + b.phase) * 1.4 * s;
+        ctx.beginPath();
+        ctx.moveTo(0.6 * s, -12.6 * s);
+        ctx.quadraticCurveTo(4.6 * s, -12.9 * s + flutter * 0.6, 8.8 * s, -11.4 * s + flutter);
+        ctx.lineTo(6.6 * s, -10.3 * s + flutter * 0.8);
+        ctx.lineTo(8.5 * s, -9.1 * s + flutter);
+        ctx.quadraticCurveTo(4.2 * s, -9.6 * s + flutter * 0.4, 0.6 * s, -9.2 * s);
+        ctx.closePath();
+        ctx.fillStyle = '#B91C1C';
+        ctx.fill();
+        ctx.strokeStyle = '#F3CF78';
+        ctx.lineWidth = 0.6 * s;
+        ctx.stroke();
+      } else if (b.kind === 'yellow') {
+        // 2. 19th-Century Riveted Iron & Antique Brass Bell Buoy
+        const ironGrad = ctx.createLinearGradient(-7 * s, 0, 7 * s, 0);
+        ironGrad.addColorStop(0, '#26292E');
+        ironGrad.addColorStop(0.35, '#686E75');
+        ironGrad.addColorStop(0.72, '#43484F');
+        ironGrad.addColorStop(1, '#1A1D21');
+
+        // Wide low riveted iron hull float with oxidized bronze rim
+        ctx.beginPath();
+        ctx.moveTo(-7.2 * s, 3.2 * s);
+        ctx.quadraticCurveTo(0, 5.6 * s, 7.2 * s, 3.2 * s);
+        ctx.lineTo(5.6 * s, -1.6 * s);
+        ctx.quadraticCurveTo(0, -3.2 * s, -5.6 * s, -1.6 * s);
+        ctx.closePath();
+        ctx.fillStyle = ironGrad;
+        ctx.fill();
+        ctx.strokeStyle = '#14171A';
+        ctx.lineWidth = 0.9 * s;
+        ctx.stroke();
+
+        // Aged copper/brass band
+        ctx.strokeStyle = '#C99642';
+        ctx.lineWidth = 1.4 * s;
+        ctx.beginPath();
+        ctx.moveTo(-6.2 * s, 0.8 * s);
+        ctx.quadraticCurveTo(0, 2.2 * s, 6.2 * s, 0.8 * s);
+        ctx.stroke();
+
+        // Arched wrought-iron belfry frame
+        ctx.strokeStyle = '#2B3036';
+        ctx.lineWidth = 1.3 * s;
+        ctx.beginPath();
+        ctx.moveTo(-4.4 * s, -1.6 * s);
+        ctx.quadraticCurveTo(-4.2 * s, -11.2 * s, 0, -11.8 * s);
+        ctx.quadraticCurveTo(4.2 * s, -11.2 * s, 4.4 * s, -1.6 * s);
+        ctx.stroke();
+
+        // Swinging antique gleaming brass ship's bell inside the arch
+        const bellSwing = -tilt * 1.45;
+        ctx.save();
+        ctx.translate(0, -10.5 * s);
+        ctx.rotate(bellSwing);
+        const bellGrad = ctx.createLinearGradient(-3 * s, 0, 3 * s, 0);
+        bellGrad.addColorStop(0, '#8A5E18');
+        bellGrad.addColorStop(0.4, '#F7D774');
+        bellGrad.addColorStop(0.8, '#C88D2A');
+        bellGrad.addColorStop(1, '#6E4810');
+        ctx.beginPath();
+        ctx.moveTo(-1.4 * s, 0.5 * s);
+        ctx.quadraticCurveTo(-2.2 * s, 3.6 * s, -3.5 * s, 5.4 * s);
+        ctx.lineTo(3.5 * s, 5.4 * s);
+        ctx.quadraticCurveTo(2.2 * s, 3.6 * s, 1.4 * s, 0.5 * s);
+        ctx.closePath();
+        ctx.fillStyle = bellGrad;
+        ctx.fill();
+        ctx.strokeStyle = '#3E2708';
+        ctx.lineWidth = 0.7 * s;
+        ctx.stroke();
+        // Bell clapper dot
+        ctx.beginPath();
+        ctx.arc(0, 5.8 * s, 0.9 * s, 0, Math.PI * 2);
+        ctx.fillStyle = '#3E2708';
+        ctx.fill();
+        ctx.restore();
+      } else {
+        // 3. 19th-Century Tarred-Oak & Brass Oil-Lantern Channel Buoy
+        const hullGrad = ctx.createLinearGradient(-6 * s, 0, 6 * s, 0);
+        hullGrad.addColorStop(0, '#2A180B');
+        hullGrad.addColorStop(0.35, '#784824');
+        hullGrad.addColorStop(0.75, '#4F2D14');
+        hullGrad.addColorStop(1, '#211207');
+
+        ctx.beginPath();
+        ctx.moveTo(-6.2 * s, 3.3 * s);
+        ctx.quadraticCurveTo(0, 5.5 * s, 6.2 * s, 3.3 * s);
+        ctx.lineTo(4.6 * s, -2.5 * s);
+        ctx.quadraticCurveTo(0, -4.0 * s, -4.6 * s, -2.5 * s);
+        ctx.closePath();
+        ctx.fillStyle = hullGrad;
+        ctx.fill();
+        ctx.strokeStyle = '#1B0E05';
+        ctx.lineWidth = 0.9 * s;
+        ctx.stroke();
+
+        // Brass collar + wrought-iron oil-lantern cage
+        ctx.fillStyle = '#C99642';
+        ctx.fillRect(-4.4 * s, -2.4 * s, 8.8 * s, 1.5 * s);
+
+        ctx.strokeStyle = '#2B2118';
+        ctx.lineWidth = 1.15 * s;
+        ctx.beginPath();
+        ctx.moveTo(-2.8 * s, -2.5 * s);
+        ctx.lineTo(-1.8 * s, -10.2 * s);
+        ctx.moveTo(2.8 * s, -2.5 * s);
+        ctx.lineTo(1.8 * s, -10.2 * s);
+        ctx.moveTo(0, -2.5 * s);
+        ctx.lineTo(0, -10.2 * s);
+        ctx.stroke();
+
+        // Copper lantern dome cap
+        ctx.beginPath();
+        ctx.moveTo(-3.2 * s, -10.2 * s);
+        ctx.quadraticCurveTo(0, -13.2 * s, 3.2 * s, -10.2 * s);
+        ctx.closePath();
+        ctx.fillStyle = '#9C6B28';
+        ctx.fill();
+        ctx.strokeStyle = '#2B1B0A';
+        ctx.lineWidth = 0.7 * s;
+        ctx.stroke();
+
+        // Warm, gently flickering candlelight oil-lamp glow (no harsh modern LED strobe)
+        const oilFlicker = 0.68 + 0.28 * Math.sin(elapsedMs * 0.0085 + b.phase * 3.1);
+        const glow = ctx.createRadialGradient(0, -7.8 * s, 0.4 * s, 0, -7.8 * s, 6.2 * s);
+        glow.addColorStop(0, `rgba(255, 240, 175, ${(0.95 * oilFlicker).toFixed(3)})`);
+        glow.addColorStop(0.45, `rgba(251, 146, 60, ${(0.55 * oilFlicker).toFixed(3)})`);
+        glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, -7.8 * s, 6.2 * s, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(0, -7.8 * s, 1.35 * s, 0, Math.PI * 2);
+        ctx.fillStyle = '#FEF3C7';
+        ctx.fill();
+      }
+
+      // Crisp white waterline foam collar
+      ctx.beginPath();
+      ctx.ellipse(0, 3.8 * s, 7 * s, 2.2 * s, 0, 0, Math.PI);
+      ctx.strokeStyle = 'rgba(240, 250, 255, 0.62)';
+      ctx.lineWidth = 1.1 * s;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    /**
+     * Draws a realistic bobbing steel maritime navigation buoy (Modern era) with water ripples,
      * metallic shading, cage mast, and softly blinking navigation lantern.
      */
     function drawBuoy(ctx, b, cellSize, elapsedMs) {
+      if (eraStyle === 'classic') {
+        drawClassicBuoy(ctx, b, cellSize, elapsedMs);
+        return;
+      }
       const s = Math.max(0.55, Math.min(1.15, cellSize / 24));
       const bobY = Math.sin(elapsedMs * 0.0028 + b.phase) * 1.8 * s;
       const tilt = Math.sin(elapsedMs * 0.0021 + b.phase * 1.4) * 0.14;
@@ -652,7 +881,16 @@
       }
     }
 
-    return { resize, start, stop };
+    function setStyle(style) {
+      eraStyle = style === 'modern' ? 'modern' : 'classic';
+      return eraStyle;
+    }
+
+    function getStyle() {
+      return eraStyle;
+    }
+
+    return { resize, start, stop, setStyle, getStyle };
   }
 
   const SalvoSeaFX = {
