@@ -5,7 +5,7 @@
     global.Battleship;
   const { PHASES } = SalvoState;
 
-  const APP_VERSION = '20261229.14';
+  const APP_VERSION = '20261229.15';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -1674,9 +1674,43 @@
       }
     });
 
-    // Zero-latency GPU crosshair & deploy ghost tracking directly via mousemove + O(1) coordinate math
-    gridWrap.addEventListener('mousemove', (e) => {
-      if (isMobilePortrait()) return;
+    // Zero-latency GPU crosshair & deploy ghost tracking directly via pointermove (mouse-only hover so
+    // touchscreen laptops never leave a stuck hover crosshair or fight touch aiming!)
+    gridWrap.addEventListener('pointermove', (e) => {
+      // Touch & pen aiming during SALVO_PLOT is handled with pointer capture + tap-jitter deadzone
+      if (salvoAim && salvoAim.playerId === playerId && salvoAim.pointerId === e.pointerId) {
+        e.preventDefault();
+        const pt = getCellFromClientPoint(playerId, e.clientX, e.clientY);
+        const dist = Math.hypot(e.clientX - salvoAim.startX, e.clientY - salvoAim.startY);
+        if (dist >= 10) {
+          salvoAim.moved = true;
+        }
+        if (!pt) {
+          if (salvoAim.moved) {
+            salvoAim.curRow = null;
+            salvoAim.curCol = null;
+            clearAimCrosshairs();
+          }
+          return;
+        }
+        // Within 10px of initial touchdown, lock onto startRow/startCol so vertical laptop-screen
+        // fingertip wobble never accidentally jumps to a neighboring 20x20 square!
+        const aimRow = salvoAim.moved ? pt.row : salvoAim.startRow;
+        const aimCol = salvoAim.moved ? pt.col : salvoAim.startCol;
+        salvoAim.curRow = aimRow;
+        salvoAim.curCol = aimCol;
+        const open = game.canPlotAt(playerId, aimRow, aimCol);
+        const coord = SalvoRules.coordLabel(aimRow, aimCol);
+        const label = salvoAim.movingPin
+          ? open
+            ? `#${salvoAim.pinNum} → ${coord}`
+            : `#${salvoAim.pinNum} ✕`
+          : null;
+        renderAimCrosshair(playerId, aimRow, aimCol, true, label);
+        return;
+      }
+
+      if (e.pointerType !== 'mouse' || isMobilePortrait()) return;
       const phase = game.state.phase;
       const pt = getCellFromClientPoint(playerId, e.clientX, e.clientY);
       if (!pt) return;
@@ -1701,11 +1735,97 @@
       }
     });
 
-    gridWrap.addEventListener('mouseleave', () => {
+    gridWrap.addEventListener('pointerleave', (e) => {
+      if (e.pointerType !== 'mouse') return;
       hoverCoord = null;
       els.ghostLayers[playerId].innerHTML = '';
       clearAimCrosshairs();
     });
+
+    // Unified Pointer Events for Touch & Stylus/Pen Salvo Plotting (landscape touch laptops, tablets & phones):
+    // Prevents Windows/Chromium scroll/pan gesture hijacking, uses setPointerCapture, and never throttles rapid taps!
+    gridWrap.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' || e.isPrimary === false) return;
+      const phase = game.state.phase;
+      if (
+        phase !== PHASES.SALVO_PLOT ||
+        game.isCpuTurn() ||
+        playerId !== game.opponentOf(game.state.activePlayer)
+      ) {
+        return;
+      }
+      const pt = getCellFromClientPoint(playerId, e.clientX, e.clientY);
+      if (!pt) return;
+
+      e.preventDefault();
+      if (typeof gridWrap.setPointerCapture === 'function') {
+        try {
+          gridWrap.setPointerCapture(e.pointerId);
+        } catch (_) {}
+      }
+
+      const existingIdx = game.state.queuedTargets.findIndex(
+        (q) => q.row === pt.row && q.col === pt.col
+      );
+      salvoAim = {
+        playerId,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        startRow: pt.row,
+        startCol: pt.col,
+        curRow: pt.row,
+        curCol: pt.col,
+        movingPin: existingIdx >= 0,
+        pinNum: existingIdx + 1,
+        moved: false
+      };
+      const label =
+        existingIdx >= 0
+          ? `#${existingIdx + 1} • ${SalvoRules.coordLabel(pt.row, pt.col)}`
+          : null;
+      renderAimCrosshair(playerId, pt.row, pt.col, true, label);
+    });
+
+    function finishPointerAim(e, isCancel) {
+      if (!salvoAim || salvoAim.playerId !== playerId || salvoAim.pointerId !== e.pointerId) return;
+      const aim = salvoAim;
+      salvoAim = null;
+      clearAimCrosshairs();
+
+      if (typeof gridWrap.releasePointerCapture === 'function') {
+        try {
+          if (gridWrap.hasPointerCapture && gridWrap.hasPointerCapture(e.pointerId)) {
+            gridWrap.releasePointerCapture(e.pointerId);
+          }
+        } catch (_) {}
+      }
+
+      if (isCancel) return;
+      // Suppress only duplicate browser-synthesized mouse clicks (pointerdown never checks this!)
+      suppressAimClickUntil = Date.now() + 450;
+
+      const finalRow = aim.moved ? aim.curRow : aim.startRow;
+      const finalCol = aim.moved ? aim.curCol : aim.startCol;
+      if (finalRow !== null && finalCol !== null) {
+        let res;
+        if (aim.movingPin && aim.moved && (finalRow !== aim.startRow || finalCol !== aim.startCol)) {
+          res = game.movePlotTarget(playerId, aim.startRow, aim.startCol, finalRow, finalCol);
+        } else {
+          res = game.togglePlotTarget(playerId, finalRow, finalCol);
+        }
+        if (res && res.ok) {
+          Audio.playRotate();
+          renderPlotsForPlayer(playerId);
+          renderStageLayout();
+        } else if (res && res.action === 'full') {
+          setTicker('FULL', null, `All ${res.budget} salvo targets plotted. Tap 🔥 FIRE or drag a pin to adjust.`);
+        }
+      }
+    }
+
+    gridWrap.addEventListener('pointerup', (e) => finishPointerAim(e, false));
+    gridWrap.addEventListener('pointercancel', (e) => finishPointerAim(e, true));
 
     // Right-click rotates active ship during deployment
     cellsLayer.addEventListener('contextmenu', (e) => {
@@ -1771,46 +1891,13 @@
       renderDeployDock();
     });
 
-    // Touch interactions on Sea:
-    // (a) Battle SALVO_PLOT: live row/col crosshair highlight + drag-to-aim & pin repositioning
-    // (b) Mobile Deployment: drag ship from ANY part including centered ↻ button
+    // Mobile Deployment Ship Dragging (drag ship from ANY part including centered ↻ button)
     gridWrap.addEventListener(
       'touchstart',
       (e) => {
         if (!e.touches || e.touches.length !== 1) return;
         const t = e.touches[0];
         const phase = game.state.phase;
-
-        // (a) Precision Touch-Drag Aiming during Salvo Plotting
-        if (
-          phase === PHASES.SALVO_PLOT &&
-          !game.isCpuTurn() &&
-          playerId === game.opponentOf(game.state.activePlayer)
-        ) {
-          const pt = getCellFromClientPoint(playerId, t.clientX, t.clientY);
-          if (!pt) return;
-          const existingIdx = game.state.queuedTargets.findIndex(
-            (q) => q.row === pt.row && q.col === pt.col
-          );
-          salvoAim = {
-            playerId,
-            startRow: pt.row,
-            startCol: pt.col,
-            curRow: pt.row,
-            curCol: pt.col,
-            movingPin: existingIdx >= 0,
-            pinNum: existingIdx + 1,
-            moved: false
-          };
-          const label =
-            existingIdx >= 0
-              ? `#${existingIdx + 1} • ${SalvoRules.coordLabel(pt.row, pt.col)}`
-              : null;
-          renderAimCrosshair(playerId, pt.row, pt.col, true, label);
-          return;
-        }
-
-        // (b) Mobile Deployment Ship Dragging
         if (
           !isMobilePortrait() ||
           !activeDraft ||
@@ -1854,32 +1941,6 @@
     gridWrap.addEventListener(
       'touchmove',
       (e) => {
-        if (salvoAim && salvoAim.playerId === playerId) {
-          e.preventDefault();
-          const t = e.touches[0];
-          const pt = getCellFromClientPoint(playerId, t.clientX, t.clientY);
-          if (!pt) {
-            salvoAim.curRow = null;
-            salvoAim.curCol = null;
-            clearAimCrosshairs();
-            return;
-          }
-          if (pt.row !== salvoAim.startRow || pt.col !== salvoAim.startCol) {
-            salvoAim.moved = true;
-          }
-          salvoAim.curRow = pt.row;
-          salvoAim.curCol = pt.col;
-          const open = game.canPlotAt(playerId, pt.row, pt.col);
-          const coord = SalvoRules.coordLabel(pt.row, pt.col);
-          const label = salvoAim.movingPin
-            ? open
-              ? `#${salvoAim.pinNum} → ${coord}`
-              : `#${salvoAim.pinNum} ✕`
-            : null;
-          renderAimCrosshair(playerId, pt.row, pt.col, true, label);
-          return;
-        }
-
         if (!touchDrag || touchDrag.playerId !== playerId || !activeDraft) return;
         const t = e.touches[0];
         const dist = Math.hypot(t.clientX - touchDrag.startX, t.clientY - touchDrag.startY);
@@ -1913,32 +1974,7 @@
       { passive: false }
     );
 
-    function finishSeaTouch(isCancel) {
-      if (salvoAim && salvoAim.playerId === playerId) {
-        const aim = salvoAim;
-        salvoAim = null;
-        clearAimCrosshairs();
-        if (isCancel) return;
-
-        suppressAimClickUntil = Date.now() + 450;
-        if (aim.curRow !== null && aim.curCol !== null) {
-          let res;
-          if (aim.movingPin && aim.moved && (aim.curRow !== aim.startRow || aim.curCol !== aim.startCol)) {
-            res = game.movePlotTarget(playerId, aim.startRow, aim.startCol, aim.curRow, aim.curCol);
-          } else {
-            res = game.togglePlotTarget(playerId, aim.curRow, aim.curCol);
-          }
-          if (res && res.ok) {
-            Audio.playRotate();
-            renderPlotsForPlayer(playerId);
-            renderStageLayout();
-          } else if (res && res.action === 'full') {
-            setTicker('FULL', null, `All ${res.budget} salvo targets plotted. Tap 🔥 FIRE or drag a pin to adjust.`);
-          }
-        }
-        return;
-      }
-
+    function finishSeaTouch() {
       if (!touchDrag || touchDrag.playerId !== playerId || !activeDraft) return;
       const td = touchDrag;
       touchDrag = null;
@@ -1960,8 +1996,8 @@
       renderDeployDock();
     }
 
-    gridWrap.addEventListener('touchend', () => finishSeaTouch(false));
-    gridWrap.addEventListener('touchcancel', () => finishSeaTouch(true));
+    gridWrap.addEventListener('touchend', finishSeaTouch);
+    gridWrap.addEventListener('touchcancel', finishSeaTouch);
   }
 
   // Document-level touch drag from dock item onto 20x20 grid
@@ -2177,7 +2213,60 @@
       renderDeployDock();
     });
 
-    els.btnConfirmFleet.addEventListener('click', handleConfirmFleet);
+    // Slop-tolerant touch/pen button binder so vertical touchscreen laptop flex/wobble never drops taps
+    function bindTouchFriendlyButton(btn, handler) {
+      if (!btn) return;
+      let activePid = null;
+      let suppressClickUntil = 0;
+
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' || e.isPrimary === false || btn.disabled) return;
+        e.preventDefault();
+        activePid = e.pointerId;
+        btn.classList.add('btn--touch-pressed');
+        if (typeof btn.setPointerCapture === 'function') {
+          try {
+            btn.setPointerCapture(e.pointerId);
+          } catch (_) {}
+        }
+      });
+
+      function endTouch(e, isCancel) {
+        if (activePid === null || e.pointerId !== activePid) return;
+        activePid = null;
+        btn.classList.remove('btn--touch-pressed');
+        if (typeof btn.releasePointerCapture === 'function') {
+          try {
+            if (btn.hasPointerCapture && btn.hasPointerCapture(e.pointerId)) {
+              btn.releasePointerCapture(e.pointerId);
+            }
+          } catch (_) {}
+        }
+        if (isCancel || btn.disabled) return;
+        // Generous 20px lift-off slop margin around button bounds for vertical laptop touchscreens
+        const r = btn.getBoundingClientRect();
+        const pad = 20;
+        if (
+          e.clientX >= r.left - pad &&
+          e.clientX <= r.right + pad &&
+          e.clientY >= r.top - pad &&
+          e.clientY <= r.bottom + pad
+        ) {
+          suppressClickUntil = Date.now() + 450;
+          handler();
+        }
+      }
+
+      btn.addEventListener('pointerup', (e) => endTouch(e, false));
+      btn.addEventListener('pointercancel', (e) => endTouch(e, true));
+
+      btn.addEventListener('click', () => {
+        if (Date.now() < suppressClickUntil || btn.disabled) return;
+        handler();
+      });
+    }
+
+    bindTouchFriendlyButton(els.btnConfirmFleet, handleConfirmFleet);
 
     // Salvo plot actions (Desktop + Mobile)
     function handleClearSalvo() {
@@ -2192,10 +2281,10 @@
       executeSalvo();
     }
 
-    els.btnClearSalvo.addEventListener('click', handleClearSalvo);
-    els.btnMobileClear.addEventListener('click', handleClearSalvo);
-    els.btnFireSalvo.addEventListener('click', handleFireSalvo);
-    els.btnMobileFire.addEventListener('click', handleFireSalvo);
+    bindTouchFriendlyButton(els.btnClearSalvo, handleClearSalvo);
+    bindTouchFriendlyButton(els.btnMobileClear, handleClearSalvo);
+    bindTouchFriendlyButton(els.btnFireSalvo, handleFireSalvo);
+    bindTouchFriendlyButton(els.btnMobileFire, handleFireSalvo);
 
     // Mobile quick-peek / end-of-game sea toggle
     els.btnMobilePeek.addEventListener('click', () => {

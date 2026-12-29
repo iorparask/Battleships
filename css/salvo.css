@@ -153,6 +153,28 @@ body.edition-salvo .topbar-actions {
   color: #ffffff;
 }
 
+#btn-fire-salvo,
+#btn-clear-salvo,
+#btn-mobile-fire,
+#btn-mobile-clear {
+  touch-action: none;
+}
+
+#btn-fire-salvo {
+  min-height: 36px;
+  padding: 7px 16px;
+  font-size: clamp(13px, 0.95vw, 15.5px);
+}
+
+#btn-fire-salvo:hover:not(:disabled) {
+  transform: none;
+}
+
+.btn--touch-pressed:not(:disabled) {
+  transform: scale(0.96) !important;
+  filter: brightness(1.12);
+}
+
 #btn-fire-salvo:not(:disabled) {
   animation: fire-ready-pulse 1.1s ease-in-out infinite alternate;
 }
@@ -202,9 +224,16 @@ body.edition-salvo .coord-label {
 body.edition-salvo .sea-grid-wrap {
   width: calc(var(--cell-size) * 20);
   height: calc(var(--cell-size) * 20);
+  touch-action: manipulation;
   background:
     radial-gradient(circle at 26% 20%, rgba(255, 255, 255, 0.14), transparent 52%),
     linear-gradient(160deg, var(--ocean-light) 0%, var(--ocean-mid) 54%, var(--ocean-dark) 100%);
+}
+
+/* Lock out browser scroll/pan/zoom gestures on the 20x20 sea across ALL viewports
+   (landscape Windows touchscreen laptops, tablets, AND mobile portrait phones) */
+body.edition-salvo.phase-battle .sea-grid-wrap {
+  touch-action: none;
 }
 
 /* Real 400m-altitude tiled aerial ocean texture (low contrast so faded 20x20 gridlines stay crisp) */
