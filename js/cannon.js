@@ -947,7 +947,7 @@
           }
 
           // Draw Big Cannon centered on shooter's sea
-          if (!useFleetStripOrigins && cannonScale > 0.01) {
+          if (cannonScale > 0.01) {
             drawCannon(originX, originY, cannonScale, cannonAngle, recoilPx, baseSize, emergeProgress);
           }
 
@@ -1460,9 +1460,9 @@
             ctx.stroke();
           }
 
-          // 4. All concurrently airborne shells in top-down perspective
-          const minBallR = clamp(cellSize * 0.22, 4.5, 12);
-          const maxBallR = clamp(cellSize * 0.62, 13, 36);
+          // 4. All concurrently airborne shells in top-down perspective (scaled cleanly for 20x20 cells)
+          const minBallR = clamp(cellSize * 0.14, 2.6, 6.8);
+          const maxBallR = clamp(cellSize * 0.35, 7.2, 17.5);
 
           for (let i = 0; i < plan.length; i++) {
             const shot = plan[i];

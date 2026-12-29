@@ -5,7 +5,7 @@
     global.Battleship;
   const { PHASES } = SalvoState;
 
-  const APP_VERSION = '20261228.8';
+  const APP_VERSION = '20261229.1';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -440,11 +440,7 @@
       const h = (1 / bounds.rows) * 100;
       cells += `
         <span class="flame-cell-abs" style="left:${left}%;top:${top}%;width:${w}%;height:${h}%;">
-          <svg class="flame-svg" viewBox="0 0 64 64" aria-hidden="true">
-            <path d="M32 6 C39 18 52 24 51 40 C50 52 42 59 32 59 C22 59 14 52 13 40 C12 27 22 22 24 14 C27 19 29 14 32 6 Z" fill="#FF5A1F"/>
-            <path d="M32 18 C37 26 45 31 44 43 C43 51 38 56 32 56 C26 56 21 51 20 43 C19 34 26 29 32 18 Z" fill="#FFA928"/>
-            <path d="M32 30 C36 36 39 40 38 47 C38 52 35 55 32 55 C29 55 26 52 26 47 C25 41 29 37 32 30 Z" fill="#FFF3B0"/>
-          </svg>
+          <img class="hit-flame-gif" src="assets/fire.gif" alt="" draggable="false" />
         </span>`;
     }
     return `<div class="ship-flames-grid" aria-hidden="true">${cells}</div>`;
@@ -527,12 +523,8 @@
     });
   }
 
-  const HIT_FLAME_SVG =
-    '<svg class="hit-flame-svg" viewBox="0 0 64 64" aria-hidden="true">' +
-    '<path d="M32 4 C40 17 54 24 53 41 C52 53 43 60 32 60 C21 60 12 53 11 41 C10 27 21 21 24 12 C27 18 29 12 32 4 Z" fill="#FF4D12"/>' +
-    '<path d="M32 16 C38 25 46 31 45 43 C44 52 38 57 32 57 C26 57 20 52 19 43 C18 33 26 28 32 16 Z" fill="#FFA61A"/>' +
-    '<path d="M32 29 C36 35 40 40 39 48 C39 53 35 56 32 56 C29 56 25 53 25 48 C24 41 29 36 32 29 Z" fill="#FFF7B8"/>' +
-    '</svg>';
+  const HIT_FLAME_GIF =
+    '<img class="hit-flame-gif" src="assets/fire.gif" alt="" draggable="false" aria-hidden="true" />';
 
   function renderPegsForPlayer(playerId) {
     const player = game.state.players[playerId];
@@ -566,7 +558,7 @@
           const wantState = isSunkCell ? 'hit-sunk' : 'hit';
           if (slot.dataset.pegState !== wantState) {
             slot.dataset.pegState = wantState;
-            slot.innerHTML = `<span class="peg peg--hit"></span>${HIT_FLAME_SVG}`;
+            slot.innerHTML = `<span class="peg peg--hit"></span>${HIT_FLAME_GIF}`;
           }
           slot.classList.toggle('peg-slot--sunk-fire', isSunkCell);
           cellEl.classList.remove('cell-open');

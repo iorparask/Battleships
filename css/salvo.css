@@ -206,17 +206,18 @@ body.edition-salvo .sea-grid-wrap {
     linear-gradient(160deg, var(--ocean-light) 0%, var(--ocean-mid) 54%, var(--ocean-dark) 100%);
 }
 
-/* Real aerial ocean surface photo texture (CC0) blended cleanly over each theme palette */
+/* Real 500m-altitude tiled aerial ocean texture (low contrast so faded 20x20 gridlines stay crisp) */
 body.edition-salvo .sea-grid-wrap::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 0;
-  background-image: url('../assets/ocean-surface.jpg');
-  background-size: cover;
-  background-position: center;
-  opacity: 0.76;
-  filter: brightness(1.06) contrast(1.04);
+  background-image: url('../assets/ocean-500m.jpg');
+  background-size: 240px 240px;
+  background-repeat: repeat;
+  background-position: 0 0;
+  opacity: 0.44;
+  filter: contrast(0.74) brightness(1.06) saturate(0.92);
   pointer-events: none;
 }
 
@@ -253,10 +254,10 @@ body.edition-salvo .plots-layer {
   z-index: 6;
 }
 
-/* Fainter ocean gridlines + zero cell transition lag so mouse crosshair stays razor-instant */
+/* Discreet yet unmistakable ocean gridlines + zero cell transition lag so mouse crosshair stays razor-instant */
 body.edition-salvo .sea-cell {
-  border-right: 1px solid rgba(226, 245, 255, 0.15);
-  border-bottom: 1px solid rgba(226, 245, 255, 0.15);
+  border-right: 1px solid rgba(226, 246, 255, 0.22);
+  border-bottom: 1px solid rgba(226, 246, 255, 0.22);
   transition: none;
 }
 
@@ -266,11 +267,11 @@ body.edition-salvo.phase-battle .sea-panel--targetable .sea-cell.cell-open:hover
 }
 
 body.edition-salvo .sea-cell:nth-child(10n) {
-  border-right: 1px solid rgba(226, 245, 255, 0.15);
+  border-right: 1px solid rgba(226, 246, 255, 0.22);
 }
 
 body.edition-salvo .sea-cell:nth-child(n + 91) {
-  border-bottom: 1px solid rgba(226, 245, 255, 0.15);
+  border-bottom: 1px solid rgba(226, 246, 255, 0.22);
 }
 
 body.edition-salvo .sea-cell:nth-child(20n) {
@@ -285,17 +286,17 @@ body.edition-salvo .sea-cell:nth-child(n + 381) {
 body.edition-salvo .sea-cell::after {
   width: 12%;
   height: 12%;
-  opacity: 0.34;
+  opacity: 0.32;
   box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.45);
 }
 
 /* Subtle 5x5 quadrant guide lines for quick coordinate orientation */
 body.edition-salvo .sea-cell.quad-right {
-  border-right: 1px solid rgba(232, 248, 255, 0.25);
+  border-right: 1px solid rgba(235, 250, 255, 0.35);
 }
 
 body.edition-salvo .sea-cell.quad-bottom {
-  border-bottom: 1px solid rgba(232, 248, 255, 0.25);
+  border-bottom: 1px solid rgba(235, 250, 255, 0.35);
 }
 
 body.edition-salvo .pegs-layer {
@@ -329,33 +330,160 @@ body.edition-salvo .peg--miss {
   border-width: clamp(1.2px, calc(var(--cell-size) * 0.065), 2.5px);
 }
 
-/* Visible flickering fire right above every hit marker (extra intense when the ship sinks!) */
-.hit-flame-svg {
+/* Real photographed animated fire GIF burning over every hit marker (roars taller on sunk ships!) */
+.hit-flame-gif {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 112%;
-  height: 112%;
-  transform: translate(-50%, -66%);
-  transform-origin: 50% 82%;
+  width: 132%;
+  height: 158%;
+  transform: translate(-50%, -74%);
+  object-fit: contain;
   pointer-events: none;
   z-index: 2;
-  filter: drop-shadow(0 0 6px rgba(255, 130, 20, 0.95));
-  animation: hit-flame-flicker 0.56s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 6px rgba(255, 118, 20, 0.92));
 }
 
-.peg-slot--sunk-fire .hit-flame-svg {
-  width: 132%;
-  height: 132%;
-  transform: translate(-50%, -70%);
-  filter: drop-shadow(0 0 9px rgba(255, 96, 16, 1));
-  animation-duration: 0.44s;
+.peg-slot--sunk-fire .hit-flame-gif {
+  width: 156%;
+  height: 188%;
+  transform: translate(-50%, -78%);
+  filter: drop-shadow(0 0 10px rgba(255, 88, 12, 1)) brightness(1.12);
 }
 
-@keyframes hit-flame-flicker {
-  0% { transform: translate(-50%, -64%) scale(0.92, 0.94) rotate(-3deg); opacity: 0.93; }
-  50% { transform: translate(-50%, -72%) scale(1.06, 1.12) rotate(3deg); opacity: 1; }
-  100% { transform: translate(-50%, -66%) scale(0.96, 1.04) rotate(-2deg); opacity: 0.96; }
+/* ---------- Photorealistic Raster PNG Ship Sprites & Team Waterlines ---------- */
+
+body.edition-salvo .placed-ship {
+  overflow: visible;
+}
+
+.ship-sprite {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ship-sprite--profile {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  padding-bottom: 2px;
+}
+
+.ship-cell-pads {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.ship-cell-pad {
+  position: absolute;
+  border-radius: 3px;
+  box-sizing: border-box;
+}
+
+.ship-sprite--p1 .ship-cell-pad {
+  background: rgba(37, 99, 235, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(147, 197, 253, 0.34);
+}
+
+.ship-sprite--p2 .ship-cell-pad {
+  background: rgba(220, 38, 38, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(252, 165, 165, 0.34);
+}
+
+.ship-sprite-plane {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: visible;
+  z-index: 1;
+}
+
+.ship-sprite-img {
+  display: block;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 3px 5px rgba(3, 12, 24, 0.7));
+}
+
+.ship-sprite-img--profile {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.ship-sprite--sunk .ship-sprite-img {
+  filter: drop-shadow(0 0 8px rgba(255, 86, 18, 0.9)) brightness(0.68) contrast(1.12) saturate(0.76);
+}
+
+/* Player-colored hull waterline stripe (Blue for Player 1, Red for Player 2) */
+.ship-sprite-keel {
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  bottom: 0;
+  height: clamp(2px, calc(var(--cell-size) * 0.11), 3.5px);
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ship-sprite-keel--profile {
+  left: 6%;
+  right: 6%;
+  height: 2.5px;
+}
+
+.ship-sprite--p1 .ship-sprite-keel {
+  background: linear-gradient(90deg, transparent 0%, #1d4ed8 14%, #60a5fa 50%, #1d4ed8 86%, transparent 100%);
+  box-shadow: 0 1px 4px rgba(37, 99, 235, 0.75);
+}
+
+.ship-sprite--p2 .ship-sprite-keel {
+  background: linear-gradient(90deg, transparent 0%, #b91c1c 14%, #f87171 50%, #b91c1c 86%, transparent 100%);
+  box-shadow: 0 1px 4px rgba(220, 38, 38, 0.75);
+}
+
+/* Slender optical periscope extruding cleanly into the T-5 edge square (0,1) */
+.sub-periscope-mast {
+  position: absolute;
+  left: 50%;
+  top: 7%;
+  width: clamp(2.5px, calc(var(--cell-size) * 0.14), 4.5px);
+  height: 58%;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: linear-gradient(180deg, #e2e8f0 0%, #64748b 55%, #1e293b 100%);
+  box-shadow: 0 0 4px rgba(15, 23, 42, 0.75);
+  z-index: 0;
+}
+
+.sub-periscope-mast::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: clamp(7px, calc(var(--cell-size) * 0.36), 11px);
+  height: clamp(2.5px, calc(var(--cell-size) * 0.14), 4px);
+  border-radius: 2px;
+  background: linear-gradient(90deg, #cbd5e1 0%, #7dd3fc 100%);
+}
+
+.sub-periscope-mast--classic {
+  background: linear-gradient(180deg, #f3cb73 0%, #b87430 60%, #5c3010 100%);
+}
+
+.sub-periscope-mast--classic::before {
+  background: linear-gradient(90deg, #e8b556 0%, #7dd3fc 100%);
 }
 
 /* ---------- Live GPU-Composited Crosshair Row & Column Aiming Layer ---------- */
@@ -623,8 +751,8 @@ body.edition-salvo .dock-ship-svg-box {
   padding: 4px 6px 2px;
   border-radius: 10px;
   background:
-    linear-gradient(180deg, rgba(16, 56, 98, 0.35) 0%, rgba(10, 42, 78, 0.62) 100%),
-    url('../assets/ocean-surface.jpg') center/cover no-repeat;
+    linear-gradient(180deg, rgba(16, 56, 98, 0.52) 0%, rgba(10, 42, 78, 0.72) 100%),
+    url('../assets/ocean-500m.jpg') 0 0 / 180px 180px repeat;
   border: 1px solid rgba(125, 195, 245, 0.34);
 }
 
