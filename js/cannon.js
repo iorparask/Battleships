@@ -664,15 +664,15 @@
       const muzzleX = originX + Math.cos(targetAngle) * muzzleDist;
       const muzzleY = originY + Math.sin(targetAngle) * muzzleDist;
 
-      // Timeline milestones (ms): skip emerge when cannon is already deployed on a hit streak
-      const T_EMERGE_END = alreadyDeployed ? 0 : 250;
-      const T_AIM_END = alreadyDeployed ? 190 : 450;
+      // Timeline milestones (ms, +10% slower deliberate pacing): skip emerge when cannon is already deployed on a hit streak
+      const T_EMERGE_END = alreadyDeployed ? 0 : 275;
+      const T_AIM_END = alreadyDeployed ? 210 : 495;
       const T_FIRE = T_AIM_END;
-      const T_FLIGHT_DUR = 720;
+      const T_FLIGHT_DUR = 792;
       const T_IMPACT = T_FIRE + T_FLIGHT_DUR;
-      const T_RETRACT_START = T_IMPACT + 190;
-      const T_RETRACT_END = T_RETRACT_START + 260;
-      const T_DONE = keepDeployed ? T_IMPACT + 440 : T_RETRACT_END + 140;
+      const T_RETRACT_START = T_IMPACT + 210;
+      const T_RETRACT_END = T_RETRACT_START + 286;
+      const T_DONE = keepDeployed ? T_IMPACT + 485 : T_RETRACT_END + 155;
 
       parked = null;
 
@@ -1195,24 +1195,25 @@
             ? 0
             : Math.PI;
 
+      // +10% slower deliberate barrage cadence across stagger, flight & settle
       const count = shots.length;
       const stagger =
         typeof staggerMs === 'number'
           ? staggerMs
           : useFleetStripOrigins
             ? count >= 20
-              ? 125
+              ? 138
               : count >= 12
-                ? 155
-                : 185
+                ? 170
+                : 204
             : count >= 18
-              ? 105
+              ? 116
               : count >= 10
-                ? 118
-                : 140;
-      const flightDur = useFleetStripOrigins ? 590 : 540;
-      const T_EMERGE_END = useFleetStripOrigins ? 0 : 220;
-      const T_FIRST_LAUNCH = useFleetStripOrigins ? 190 : 260;
+                ? 130
+                : 154;
+      const flightDur = useFleetStripOrigins ? 650 : 594;
+      const T_EMERGE_END = useFleetStripOrigins ? 0 : 242;
+      const T_FIRST_LAUNCH = useFleetStripOrigins ? 210 : 286;
 
       const plan = shots.map((s, idx) => {
         const ox = typeof s.originX === 'number' ? s.originX : originX;
@@ -1238,9 +1239,9 @@
 
       const lastLaunch = plan[plan.length - 1].launchAt;
       const lastImpact = plan[plan.length - 1].impactAt;
-      const T_RETRACT_START = Math.max(lastLaunch + 220, lastImpact - 120);
-      const T_RETRACT_END = T_RETRACT_START + 230;
-      const T_DONE = Math.max(lastImpact + 380, T_RETRACT_END + 120);
+      const T_RETRACT_START = Math.max(lastLaunch + 242, lastImpact - 132);
+      const T_RETRACT_END = T_RETRACT_START + 253;
+      const T_DONE = Math.max(lastImpact + 418, T_RETRACT_END + 132);
 
       const particles = [];
       const rings = [];
@@ -1380,7 +1381,7 @@
               if (typeof onShotLaunch === 'function') {
                 onShotLaunch(shot.index);
               }
-              if (audio && elapsed - lastFireSfx >= 165) {
+              if (audio && elapsed - lastFireSfx >= 180) {
                 lastFireSfx = elapsed;
                 audio.playCannonFire(cannonStyle, { intensity: 0.76 });
               }
@@ -1396,14 +1397,14 @@
                   if (shot.isSunk) {
                     audio.playSunk(cannonStyle);
                     lastHitSfx = elapsed;
-                  } else if (elapsed - lastHitSfx >= 95) {
+                  } else if (elapsed - lastHitSfx >= 105) {
                     lastHitSfx = elapsed;
                     audio.playHit(cannonStyle, { intensity: 0.82 });
                   }
                 }
               } else {
                 spawnSalvoMiss(shot);
-                if (audio && elapsed - lastMissSfx >= 110) {
+                if (audio && elapsed - lastMissSfx >= 120) {
                   lastMissSfx = elapsed;
                   audio.playMiss(cannonStyle, { intensity: 0.82 });
                 }

@@ -212,12 +212,59 @@
     });
   }
 
+  /**
+   * Compact polyomino cell-grid silhouette badge rendered at the top of each
+   * right-side fleet rail box so players immediately recognize the exact shape
+   * they are hunting (2x5, 5x1, 4x1, T-5, L-4, 3x1, 2x1).
+   */
+  function getShapeIconSVG(shipId, opts) {
+    const spec = Rules.getShipSpec(shipId);
+    if (!spec) return '';
+    const playerId = opts && opts.playerId === 2 ? 2 : 1;
+    const isSunk = Boolean(opts && opts.sunk);
+    // Display Submarine in upright inverted-T ('180') matching its hull + periscope silhouette
+    const displayRot = spec.shape === 't5' ? '180' : spec.rotations[0];
+    const offsets = Rules.getRotationOffsets(shipId, displayRot);
+    const bounds = Rules.getRotationBounds(shipId, displayRot);
+
+    const pitch = 10;
+    const pad = 1;
+    const w = bounds.cols * pitch + pad * 2;
+    const h = bounds.rows * pitch + pad * 2;
+
+    const fill = isSunk
+      ? 'rgba(248, 113, 113, 0.55)'
+      : playerId === 2
+        ? '#FCA5A5'
+        : '#93C5FD';
+    const stroke = isSunk
+      ? '#991B1B'
+      : playerId === 2
+        ? '#B91C1C'
+        : '#1D4ED8';
+
+    let rects = '';
+    for (let i = 0; i < offsets.length; i++) {
+      const x = pad + offsets[i].dc * pitch + 1;
+      const y = pad + offsets[i].dr * pitch + 1;
+      rects += `<rect x="${x}" y="${y}" width="8" height="8" rx="1.6" fill="${fill}" stroke="${stroke}" stroke-width="1"/>`;
+    }
+
+    return (
+      `<svg class="fleet-shape-svg${isSunk ? ' fleet-shape-svg--sunk' : ''}" ` +
+      `viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">` +
+      rects +
+      `</svg>`
+    );
+  }
+
   const SalvoShipsSVG = {
     SHIP_SPRITE_IDS,
     getSpritePath,
     getShipSVG,
     getSideProfileSVG,
-    getSidebarSVG
+    getSidebarSVG,
+    getShapeIconSVG
   };
 
   global.Battleship = global.Battleship || {};

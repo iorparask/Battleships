@@ -5,7 +5,7 @@
     global.Battleship;
   const { PHASES } = SalvoState;
 
-  const APP_VERSION = '20261229.4';
+  const APP_VERSION = '20261229.5';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -637,12 +637,19 @@
         : `${Math.max(2, Math.min(6, spec.cellsCount))} 1 0`;
       item.title = `${displayName} (${formatShapeLabel(spec)}) — ${shots} shot${shots === 1 ? '' : 's'} — ${isSunk ? 'Sunk' : 'Afloat'}`;
       item.setAttribute('aria-label', item.title);
-      item.innerHTML = SalvoShipsSVG.getSidebarSVG(spec.id, {
+      const shapeBadge = SalvoShipsSVG.getShapeIconSVG(spec.id, {
+        sunk: isSunk,
+        playerId
+      });
+      const shipSprite = SalvoShipsSVG.getSidebarSVG(spec.id, {
         sunk: isSunk,
         style: activeFleetStyle,
         playerId,
         horizontal: isHorizontal
       });
+      item.innerHTML =
+        `<div class="fleet-rail-shape" aria-hidden="true">${shapeBadge}</div>` +
+        `<div class="fleet-rail-ship">${shipSprite}</div>`;
       strip.appendChild(item);
     });
   }
