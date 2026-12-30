@@ -4,7 +4,7 @@
   const { Rules, Placement, State, AI, ShipsSVG, Audio, CannonFX } = global.Battleship;
   const { PHASES } = State;
 
-  const APP_VERSION = '20261230.1';
+  const APP_VERSION = '20261230.2';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -1325,9 +1325,17 @@
 
         if (resolved.isHit) {
           const panel = els.seaPanels[defenderId];
+          if (panel._shakeTimer) {
+            clearTimeout(panel._shakeTimer);
+            panel._shakeTimer = null;
+          }
           panel.classList.remove('sea-panel--shake');
           void panel.offsetWidth; // trigger reflow for repeated hits
           panel.classList.add('sea-panel--shake');
+          panel._shakeTimer = setTimeout(() => {
+            panel.classList.remove('sea-panel--shake');
+            panel._shakeTimer = null;
+          }, 280);
         }
 
         if (resolved.fullSunkShip) {

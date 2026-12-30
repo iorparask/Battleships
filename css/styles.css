@@ -2217,6 +2217,7 @@ body[data-theme="white"] .history-pill--hit {
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48);
   max-height: 92vh;
   overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .modal-title {
@@ -2265,20 +2266,30 @@ body[data-theme="white"] .history-pill--hit {
 
 .name-inputs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 14px;
+  width: 100%;
+  min-width: 0;
+}
+
+.name-inputs.name-inputs--single {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .field {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
   font-size: clamp(12.5px, 0.95vw, 15px);
   font-weight: 700;
   color: var(--text-muted);
 }
 
 .field input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 10px 13px;
   border-radius: 9px;
   border: 1px solid var(--input-border);
@@ -2818,6 +2829,20 @@ body[data-theme="white"] .history-pill--hit {
 
   .setup-form {
     gap: 10px;
+  }
+
+  .name-inputs {
+    gap: 8px;
+  }
+
+  .field {
+    font-size: 12px;
+    gap: 4px;
+  }
+
+  .field input {
+    padding: 8px 10px;
+    font-size: 14px;
   }
 
   .setup-theme-grid {

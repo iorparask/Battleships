@@ -5,7 +5,7 @@
     global.Battleship;
   const { PHASES } = SalvoState;
 
-  const APP_VERSION = '20261230.1';
+  const APP_VERSION = '20261230.2';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -1444,7 +1444,35 @@
     strip.classList.add('firing-fleet-strip--visible');
   }
 
+  function triggerPanelShake(panel) {
+    if (!panel) return;
+    if (panel._shakeTimer) {
+      clearTimeout(panel._shakeTimer);
+      panel._shakeTimer = null;
+    }
+    panel.classList.remove('sea-panel--shake');
+    void panel.offsetWidth;
+    panel.classList.add('sea-panel--shake');
+    panel._shakeTimer = setTimeout(() => {
+      panel.classList.remove('sea-panel--shake');
+      panel._shakeTimer = null;
+    }, 280);
+  }
+
+  function clearPanelShakes() {
+    [1, 2].forEach((pid) => {
+      const panel = els.seaPanels[pid];
+      if (!panel) return;
+      if (panel._shakeTimer) {
+        clearTimeout(panel._shakeTimer);
+        panel._shakeTimer = null;
+      }
+      panel.classList.remove('sea-panel--shake');
+    });
+  }
+
   function hideFiringFleetStrip() {
+    clearPanelShakes();
     const strip = els.firingFleetStrip;
     if (!strip) return;
     strip.classList.remove(
@@ -1564,10 +1592,7 @@
         renderPlotsForPlayer(defenderId);
 
         if (resolved.isHit) {
-          const panel = els.seaPanels[defenderId];
-          panel.classList.remove('sea-panel--shake');
-          void panel.offsetWidth;
-          panel.classList.add('sea-panel--shake');
+          triggerPanelShake(els.seaPanels[defenderId]);
         }
 
         if (resolved.fullSunkShip) {
