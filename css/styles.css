@@ -900,6 +900,12 @@ kbd {
   background: var(--btn-ghost-border);
 }
 
+#theme-popover-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .cannon-style-row {
   display: grid;
   grid-template-columns: 1fr 1fr;

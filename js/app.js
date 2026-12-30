@@ -4,7 +4,7 @@
   const { Rules, Placement, State, AI, ShipsSVG, Audio, CannonFX } = global.Battleship;
   const { PHASES } = State;
 
-  const APP_VERSION = '20261229.15';
+  const APP_VERSION = '20261230.1';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -55,6 +55,7 @@
     turnInstruction: document.getElementById('turn-instruction'),
     btnDesktopFire: document.getElementById('btn-desktop-fire'),
     btnTheme: document.getElementById('btn-theme'),
+    themeEraIcon: document.getElementById('theme-era-icon'),
     themeLabel: document.getElementById('theme-label'),
     themePopover: document.getElementById('theme-popover'),
     themePopoverList: document.getElementById('theme-popover-list'),
@@ -439,11 +440,19 @@
       active.length > 0 ? active.join(' • ') : 'Official Hasbro defaults';
   }
 
+  function syncThemeButtonLabel() {
+    const found = THEMES.find((t) => t.id === activeTheme) || THEMES[0];
+    const eraName = activeFleetStyle === 'modern' ? 'Modern' : 'Classic';
+    const eraIcon = activeFleetStyle === 'modern' ? '🚢' : '⛵';
+    if (els.themeEraIcon) els.themeEraIcon.textContent = eraIcon;
+    if (els.themeLabel) els.themeLabel.textContent = `${eraName} · ${found.name}`;
+  }
+
   function applyTheme(themeId, persist) {
     const found = THEMES.find((t) => t.id === themeId) || THEMES[0];
     activeTheme = found.id;
     document.body.dataset.theme = found.id;
-    els.themeLabel.textContent = found.name;
+    syncThemeButtonLabel();
     if (els.summaryColorPalette) {
       els.summaryColorPalette.textContent = found.name;
     }
@@ -548,6 +557,7 @@
       btn.classList.toggle('cannon-opt-btn--active', isActive);
       btn.setAttribute('aria-checked', String(isActive));
     });
+    syncThemeButtonLabel();
     updateEraFleetLabels();
     if (game.state.phase !== PHASES.TITLE) {
       renderAll();

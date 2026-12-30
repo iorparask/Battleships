@@ -5,7 +5,7 @@
     global.Battleship;
   const { PHASES } = SalvoState;
 
-  const APP_VERSION = '20261229.15';
+  const APP_VERSION = '20261230.1';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -67,6 +67,7 @@
     btnFireSalvo: document.getElementById('btn-fire-salvo'),
 
     btnTheme: document.getElementById('btn-theme'),
+    themeEraIcon: document.getElementById('theme-era-icon'),
     themeLabel: document.getElementById('theme-label'),
     themePopover: document.getElementById('theme-popover'),
     themePopoverList: document.getElementById('theme-popover-list'),
@@ -321,16 +322,30 @@
     pegsLayer.appendChild(pegsFrag);
   }
 
+  function syncThemeButtonLabel() {
+    const valid = THEMES.find((t) => t.id === activeTheme) || THEMES[0];
+    const eraName = activeFleetStyle === 'modern' ? 'Modern' : 'Classic';
+    const eraIcon = activeFleetStyle === 'modern' ? '🚢' : '⛵';
+    if (els.themeEraIcon) els.themeEraIcon.textContent = eraIcon;
+    if (els.themeLabel) els.themeLabel.textContent = `${eraName} · ${valid.name}`;
+  }
+
   function buildThemeControls() {
     if (els.themePopoverList) {
       els.themePopoverList.innerHTML = '';
       THEMES.forEach((t) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'theme-option-btn';
+        btn.className = 'theme-option';
         btn.dataset.themeId = t.id;
         btn.setAttribute('role', 'menuitemradio');
-        btn.innerHTML = `<span class="theme-swatch" style="background:${t.swatch}"></span><span>${t.name}</span>`;
+        btn.innerHTML = `
+          <span class="theme-option-left">
+            <span class="theme-swatch" style="background:${t.swatch}"></span>
+            <span>${t.name}</span>
+          </span>
+          <span class="theme-check"></span>
+        `;
         btn.addEventListener('click', () => {
           applyTheme(t.id, true);
           closeThemePopover();
@@ -345,7 +360,7 @@
       THEMES.forEach((t) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'setup-theme-btn';
+        btn.className = 'setup-theme-chip';
         btn.dataset.themeId = t.id;
         btn.setAttribute('role', 'radio');
         btn.innerHTML = `<span class="theme-swatch" style="background:${t.swatch}"></span><span>${t.name}</span>`;
@@ -359,14 +374,16 @@
     const valid = THEMES.find((t) => t.id === themeId) || THEMES[0];
     activeTheme = valid.id;
     document.body.dataset.theme = valid.id;
-    if (els.themeLabel) els.themeLabel.textContent = valid.name;
+    syncThemeButtonLabel();
     if (els.summaryColorPalette) els.summaryColorPalette.textContent = valid.name;
 
-    document.querySelectorAll('.theme-option-btn, .setup-theme-btn').forEach((btn) => {
+    document.querySelectorAll('.theme-option, .setup-theme-chip').forEach((btn) => {
       const isActive = btn.dataset.themeId === valid.id;
-      btn.classList.toggle('theme-option-btn--active', isActive && btn.classList.contains('theme-option-btn'));
-      btn.classList.toggle('setup-theme-btn--active', isActive && btn.classList.contains('setup-theme-btn'));
+      btn.classList.toggle('theme-option--active', isActive && btn.classList.contains('theme-option'));
+      btn.classList.toggle('setup-theme-chip--active', isActive && btn.classList.contains('setup-theme-chip'));
       btn.setAttribute('aria-checked', String(isActive));
+      const checkEl = btn.querySelector('.theme-check');
+      if (checkEl) checkEl.textContent = isActive ? '✓' : '';
     });
 
     if (persist) {
@@ -393,6 +410,7 @@
       btn.setAttribute('aria-checked', String(isActive));
     });
 
+    syncThemeButtonLabel();
     syncFleetNamesUI();
     if (game.state.phase !== PHASES.TITLE) {
       renderAll();
