@@ -1,5 +1,7 @@
 # Battleships
 
+![Battleships — Classic 10×10 & 20×20 Amiga Salvo](assets/og-preview.png)
+
 Zero-dependency naval combat built with vanilla HTML5, CSS3, JavaScript, Canvas 2D, Web Audio API, and serverless WebRTC. Runs on **Desktop**, as an **Offline Mobile PWA (Android & iOS)**, and as an **Android `.apk`** via Capacitor — with **no backend server** required.
 
 ▶ **Play Live:** [Classic Battleships (10×10)](https://iorparask.github.io/Battleships/) · [New Battleships — 20×20 Amiga Salvo](https://iorparask.github.io/Battleships/salvo.html)
@@ -62,7 +64,7 @@ Inspired by Elite Systems' 1987 Commodore Amiga *Battle Ships*:
 - **Install as Offline PWA**:
   - **Android (Chrome / Brave / Edge)**: Open the GitHub Pages URL → menu → **Install app / Add to Home screen**.
   - **iPhone / iPad (Safari)**: Open in Safari → **Share** → **Add to Home Screen**.
-- **Android `.apk`**: Download `Battleships-android-apk` from **Actions → Build Android APK**, or build locally (Node 20 + Java 17 + Android SDK):
+- **Android `.apk`**: Download `Battleships-android.apk` directly from the latest **[GitHub Release](https://github.com/iorparask/Battleships/releases)** (no login required) or **Actions → Build Android APK**, or build locally (Node 20 + Java 17 + Android SDK):
   ```bash
   npm install
   npm run android:prepare

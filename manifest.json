@@ -1,13 +1,28 @@
 {
-  "name": "Battleships — Classic 10x10 Naval Combat",
+  "name": "Battleships — Classic 10×10 & 20×20 Amiga Salvo",
   "short_name": "Battleships",
-  "description": "Traditional 10x10 Battleship game for 2-player tabletop or 1-player vs CPU.",
+  "description": "Zero-server Classic 10×10 and 20×20 Amiga Salvo naval combat for same-device tabletop, vs CPU AI, or 2-device offline Wi-Fi QR WebRTC.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0a1929",
   "theme_color": "#0a1929",
+  "categories": ["games", "entertainment"],
+  "shortcuts": [
+    {
+      "name": "Classic Battleships (10×10)",
+      "short_name": "Classic 10×10",
+      "url": "./index.html",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "New Battleships (20×20 Salvo)",
+      "short_name": "Salvo 20×20",
+      "url": "./salvo.html",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
   "icons": [
     {
       "src": "icons/icon-192.png",
