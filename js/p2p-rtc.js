@@ -166,8 +166,15 @@
     return 10;
   }
 
-  function parseCandidatesFromSdp(sdp) {
+  function parseCandidatesFromSdp(sdp, extraCandidateLines) {
     const lines = String(sdp || '').split(/\r?\n/);
+    if (Array.isArray(extraCandidateLines)) {
+      for (let i = 0; i < extraCandidateLines.length; i++) {
+        const raw = String(extraCandidateLines[i] || '').trim();
+        if (!raw) continue;
+        lines.push(raw.startsWith('a=') ? raw : `a=${raw}`);
+      }
+    }
     const seen = new Set();
     const out = [];
     for (let i = 0; i < lines.length; i++) {
@@ -218,7 +225,7 @@
     const setupCode = setupRaw === 'active' ? 'a' : setupRaw === 'passive' ? 'p' : 'x';
     const midVal = midM ? midM[1].trim() : '0';
     const sctpVal = sctpM ? sctpM[1].trim() : '5000';
-    const cands = parseCandidatesFromSdp(sdp);
+    const cands = parseCandidatesFromSdp(sdp, meta && meta.extraCandidates);
     const candStr = cands
       .map((c) => {
         const tc = c.typ === 'srflx' ? 's' : c.typ === 'relay' ? 'r' : 'h';
@@ -412,47 +419,55 @@
       };
     }
 
-    function waitForIceGather(conn) {
-      return new Promise((resolve) => {
-        let done = false;
-        let hasCandidate = false;
-        let softTimer = null;
+    function beginIceGather(conn) {
+      let done = false;
+      let softTimer = null;
+      let hardTimer = null;
+      let resolvePromise = null;
+      const gathered = [];
 
-        function finish() {
-          if (done) return;
-          done = true;
-          clearTimeout(hardTimer);
-          clearTimeout(softTimer);
-          conn.removeEventListener('icegatheringstatechange', onGatherChange);
-          conn.removeEventListener('icecandidate', onCand);
-          resolve();
-        }
+      function finish() {
+        if (done) return;
+        done = true;
+        clearTimeout(hardTimer);
+        clearTimeout(softTimer);
+        conn.removeEventListener('icegatheringstatechange', onGatherChange);
+        conn.removeEventListener('icecandidate', onCand);
+        if (resolvePromise) resolvePromise(gathered);
+      }
 
-        function onGatherChange() {
-          if (conn.iceGatheringState === 'complete') finish();
-        }
-
-        function onCand(ev) {
-          if (ev.candidate && ev.candidate.candidate) {
-            hasCandidate = true;
-            if (!softTimer) {
-              // Fast 1050ms offline-safe window once local LAN candidate arrives (lets STUN reply if online!)
-              softTimer = setTimeout(finish, 1050);
-            }
-          } else if (ev.candidate === null) {
-            finish();
-          }
-        }
-
-        conn.addEventListener('icegatheringstatechange', onGatherChange);
-        conn.addEventListener('icecandidate', onCand);
-        const hardTimer = setTimeout(() => {
-          if (hasCandidate || conn.localDescription) finish();
-          else finish();
-        }, 2000);
-
+      function onGatherChange() {
         if (conn.iceGatheringState === 'complete') finish();
-      });
+      }
+
+      function onCand(ev) {
+        if (ev.candidate && ev.candidate.candidate) {
+          gathered.push(ev.candidate.candidate);
+          if (!softTimer) {
+            // Fast 1050ms offline-safe window once local LAN candidate arrives (lets STUN reply if online!)
+            softTimer = setTimeout(finish, 1050);
+          }
+        } else if (ev.candidate === null) {
+          finish();
+        }
+      }
+
+      // Attach listeners BEFORE setLocalDescription so no immediate candidate is ever missed
+      conn.addEventListener('icegatheringstatechange', onGatherChange);
+      conn.addEventListener('icecandidate', onCand);
+
+      return {
+        wait() {
+          if (done || conn.iceGatheringState === 'complete') {
+            finish();
+            return Promise.resolve(gathered);
+          }
+          return new Promise((resolve) => {
+            resolvePromise = resolve;
+            hardTimer = setTimeout(finish, 2000);
+          });
+        }
+      };
     }
 
     function initPeerConnection() {
@@ -476,15 +491,19 @@
     }
 
     async function createHostOffer(meta) {
-      role = 'host';
       const conn = initPeerConnection();
+      role = 'host';
       setState('gathering');
       const channel = conn.createDataChannel('battleships', { ordered: true });
       wireDataChannel(channel);
+      const gather = beginIceGather(conn);
       const offer = await conn.createOffer();
       await conn.setLocalDescription(offer);
-      await waitForIceGather(conn);
-      const encoded = encodeSignal(conn.localDescription, meta);
+      const gathered = await gather.wait();
+      const encoded = encodeSignal(conn.localDescription, {
+        ...(meta || {}),
+        extraCandidates: gathered
+      });
       setState('waiting_answer');
       return encoded;
     }
@@ -492,6 +511,9 @@
     async function acceptHostAnswer(answerCode, expectedEdition) {
       if (!pc || role !== 'host') {
         throw new Error('No active host offer to complete.');
+      }
+      if (pc.signalingState && pc.signalingState !== 'have-local-offer') {
+        throw new Error('Host offer already completed or expired. Tap × and host again.');
       }
       const parsed = decodeSignal(answerCode);
       if (parsed.type !== 'answer') {
@@ -516,19 +538,21 @@
         throw new Error(`Host is playing ${hostEd}. Switch editions to join this match.`);
       }
 
-      role = 'guest';
       const conn = initPeerConnection();
+      role = 'guest';
       setState('gathering');
       conn.ondatachannel = (ev) => {
         if (ev && ev.channel) wireDataChannel(ev.channel);
       };
+      const gather = beginIceGather(conn);
       await conn.setRemoteDescription({ type: 'offer', sdp: parsed.sdp });
       const answer = await conn.createAnswer();
       await conn.setLocalDescription(answer);
-      await waitForIceGather(conn);
+      const gathered = await gather.wait();
       const encoded = encodeSignal(conn.localDescription, {
         edition: parsed.edition,
-        peerName: (meta && meta.peerName) || ''
+        peerName: (meta && meta.peerName) || '',
+        extraCandidates: gathered
       });
       setState('connecting');
       return { ...encoded, hostName: parsed.peerName };

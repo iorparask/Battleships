@@ -4,7 +4,7 @@
   const { Rules, Placement, State, AI, ShipsSVG, Audio, CannonFX, P2PRTC, P2PUI } = global.Battleship;
   const { PHASES } = State;
 
-  const APP_VERSION = '20270102.2';
+  const APP_VERSION = '20270102.3';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 

@@ -30,6 +30,10 @@
     let cameraStream = null;
     let scanTimer = null;
     let scanBusy = false;
+    let handlingCode = false;
+    let lastRejectedCode = '';
+    let lastRejectedUntil = 0;
+    let connectHintTimer = null;
     let scanCanvas = null;
     let scanCtx = null;
     let nativeDetector = null;
@@ -139,14 +143,14 @@
 
       els.btnPasteSubmit.addEventListener('click', () => {
         const val = (els.pasteInput.value || '').trim();
-        if (val) handleScannedCode(val);
+        if (val) handleScannedCode(val, true);
       });
 
       els.pasteInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
           const val = (els.pasteInput.value || '').trim();
-          if (val) handleScannedCode(val);
+          if (val) handleScannedCode(val, true);
         }
       });
     }
@@ -174,12 +178,20 @@
       els.statusPill.className = 'p2p-status-pill' + (tone ? ` p2p-status-pill--${tone}` : '');
     }
 
+    function clearConnectHintTimer() {
+      if (connectHintTimer) {
+        clearTimeout(connectHintTimer);
+        connectHintTimer = null;
+      }
+    }
+
     function stopCamera() {
       if (scanTimer) {
         clearInterval(scanTimer);
         scanTimer = null;
       }
       scanBusy = false;
+      handlingCode = false;
       if (cameraStream) {
         try {
           cameraStream.getTracks().forEach((t) => t.stop());
@@ -196,6 +208,8 @@
 
     async function startCameraScanner() {
       stopCamera();
+      lastRejectedCode = '';
+      lastRejectedUntil = 0;
       els.cameraFallbackMsg.classList.add('hidden');
       els.pasteInput.value = '';
 
@@ -235,7 +249,7 @@
       }
 
       scanTimer = setInterval(async () => {
-        if (scanBusy || !els || !els.video || els.video.readyState < 2) return;
+        if (scanBusy || handlingCode || !els || !els.video || els.video.readyState < 2) return;
         const vw = els.video.videoWidth;
         const vh = els.video.videoHeight;
         if (vw < 40 || vh < 40) return;
@@ -272,8 +286,14 @@
             }
           }
 
-          if (foundText && foundText.trim().startsWith(P2PRTC.SIGNAL_PREFIX)) {
-            handleScannedCode(foundText.trim());
+          if (foundText) {
+            const cleaned = foundText.trim();
+            if (cleaned.startsWith(P2PRTC.SIGNAL_PREFIX)) {
+              if (cleaned === lastRejectedCode && Date.now() < lastRejectedUntil) {
+                return;
+              }
+              await handleScannedCode(cleaned, false);
+            }
           }
         } finally {
           scanBusy = false;
@@ -327,43 +347,63 @@
       QRLite.drawToCanvas(els.qrCanvas, currentCode, { sizePx: 268, quiet: 4 });
     }
 
-    async function handleScannedCode(code) {
-      if (!activeP2P) return;
+    async function handleScannedCode(code, isManual) {
+      if (!activeP2P || handlingCode) return;
+      if (!isManual && code === lastRejectedCode && Date.now() < lastRejectedUntil) return;
+      handlingCode = true;
       showError('');
 
-      if (currentStep === 'host-scan') {
-        stopCamera();
-        setStatus('Completing direct Wi-Fi handshake…');
-        try {
-          const parsed = await activeP2P.acceptHostAnswer(code, edition);
-          peerName = parsed.peerName || 'Player 2';
-          currentStep = 'connecting';
-          setStatus(`Connecting to ${peerName}…`, 'connecting');
-        } catch (err) {
-          showError(err.message || 'Invalid Answer code.');
-          startCameraScanner();
+      try {
+        if (currentStep === 'host-scan') {
+          setStatus('Completing direct Wi-Fi handshake…');
+          try {
+            const parsed = await activeP2P.acceptHostAnswer(code, edition);
+            peerName = parsed.peerName || 'Player 2';
+            currentStep = 'connecting';
+            stopCamera();
+            els.scanPane.classList.add('hidden');
+            setStatus(`Connecting to ${peerName}…`, 'connecting');
+            clearConnectHintTimer();
+            connectHintTimer = setTimeout(() => {
+              if (currentStep === 'connecting' && activeP2P && !activeP2P.isConnected()) {
+                showError(
+                  'Still waiting for direct connection… Make sure both devices are on the same Wi-Fi (or one phone’s hotspot) and not on guest Wi-Fi with client isolation.'
+                );
+              }
+            }, 10000);
+          } catch (err) {
+            lastRejectedCode = code;
+            lastRejectedUntil = Date.now() + 3500;
+            showError(err.message || 'Invalid Answer code.');
+            setStatus('Scanning for opponent’s Answer QR…');
+          }
+        } else if (currentStep === 'guest-scan') {
+          setStatus('Generating Answer QR code…');
+          try {
+            const res = await activeP2P.acceptOfferAndCreateAnswer(code, {
+              expectedEdition: edition,
+              peerName: myName
+            });
+            currentCode = res.code;
+            peerName = res.hostName || 'Player 1';
+            stopCamera();
+            showGuestAnswerQR();
+            const routeTxt = res.candidateCount > 0 ? `${res.candidateCount} route${res.candidateCount === 1 ? '' : 's'} ready` : 'waiting';
+            setStatus(`Waiting for ${peerName} to scan (${routeTxt})…`, 'connecting');
+          } catch (err) {
+            lastRejectedCode = code;
+            lastRejectedUntil = Date.now() + 3500;
+            showError(err.message || 'Invalid Offer code.');
+            setStatus('Scanning for Host’s Offer QR…');
+          }
         }
-      } else if (currentStep === 'guest-scan') {
-        stopCamera();
-        setStatus('Generating Answer QR code…');
-        try {
-          const res = await activeP2P.acceptOfferAndCreateAnswer(code, {
-            expectedEdition: edition,
-            peerName: myName
-          });
-          currentCode = res.code;
-          peerName = res.hostName || 'Player 1';
-          showGuestAnswerQR();
-          const routeTxt = res.candidateCount > 0 ? `${res.candidateCount} route${res.candidateCount === 1 ? '' : 's'} ready` : 'waiting';
-          setStatus(`Waiting for ${peerName} to scan (${routeTxt})…`, 'connecting');
-        } catch (err) {
-          showError(err.message || 'Invalid Offer code.');
-          startCameraScanner();
-        }
+      } finally {
+        handlingCode = false;
       }
     }
 
     function cleanupListeners() {
+      clearConnectHintTimer();
       if (unsubState) {
         unsubState();
         unsubState = null;
