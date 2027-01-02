@@ -328,14 +328,14 @@
 
   /**
    * Computes how many salvo shots a single surviving ship contributes.
-   * - Uniform mode: exact custom salvoScale (1..6, default 2).
+   * - Uniform mode: exact custom salvoScale (1..6, default 3).
    * - Ship-Class Weighted mode: scales baseWeight proportionally by salvoScale / 4 (min 1).
    */
   function computeShipShots(shipId, options) {
     const spec = getShipSpec(shipId);
     if (!spec) return 0;
     const mode = options && options.salvoMode === 'uniform' ? 'uniform' : 'weighted';
-    const scale = Math.max(1, Math.min(6, Number(options && options.salvoScale) || 2));
+    const scale = Math.max(1, Math.min(6, Number(options && options.salvoScale) || 3));
     if (mode === 'uniform') return scale;
     return Math.max(1, Math.round((spec.baseWeight * scale) / 4));
   }

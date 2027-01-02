@@ -52,7 +52,7 @@
         allowTouching: false, // Amiga Battle Ships default: ships cannot touch
         randomFirstPlayer: false,
         salvoMode: 'weighted', // 'weighted' | 'uniform'
-        salvoScale: 2 // 1..6 (default 2 -> 14 max weighted shots / 2 shots per ship uniform)
+        salvoScale: 3 // 1..6 (default 3 -> 18 max weighted shots / 3 shots per ship uniform)
       },
       players: {
         1: createPlayerState(1, 'Player 1'),
@@ -116,7 +116,7 @@
       state.options.allowTouching = cfg.allowTouching !== undefined ? Boolean(cfg.allowTouching) : false;
       state.options.randomFirstPlayer = Boolean(cfg.randomFirstPlayer);
       state.options.salvoMode = cfg.salvoMode === 'uniform' ? 'uniform' : 'weighted';
-      state.options.salvoScale = Math.max(1, Math.min(6, Number(cfg.salvoScale) || 2));
+      state.options.salvoScale = Math.max(1, Math.min(6, Number(cfg.salvoScale) || 3));
 
       state.players = {
         1: createPlayerState(1, p1Name),
