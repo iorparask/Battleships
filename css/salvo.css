@@ -949,11 +949,13 @@ body.edition-salvo .dock-ship-svg-box {
     --cell-size: clamp(
       14px,
       min(
-        calc((100vw - 26px) / 20),
+        calc((100vw - 42px) / 20),
         calc((var(--app-vh, 100dvh) - 186px) / 20)
       ),
       26px
     );
+    /* Exact symmetric border-box width: 20*cell + 4px grid border + 8px frame + 12px panel pad + 6px panel border = +30px */
+    --salvo-panel-w: calc(var(--cell-size) * 20 + 30px);
     --header-size: 0px;
     --fleet-rail-w: 0px;
     --dock-ship-h: 18px;
@@ -996,8 +998,8 @@ body.edition-salvo .dock-ship-svg-box {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    width: calc(var(--cell-size) * 20 + 20px);
-    max-width: calc(100vw - 6px);
+    width: var(--salvo-panel-w);
+    max-width: calc(100vw - 8px);
     padding: 7px 9px;
     border-radius: 12px;
     background: var(--topbar-bg);
@@ -1049,8 +1051,8 @@ body.edition-salvo .dock-ship-svg-box {
     transform: none;
     opacity: 1;
     order: 2;
-    width: calc(var(--cell-size) * 20 + 20px);
-    max-width: calc(100vw - 6px);
+    width: var(--salvo-panel-w);
+    max-width: calc(100vw - 8px);
     padding: 5px 6px 6px;
     border-radius: 12px;
     gap: 3px;
@@ -1119,9 +1121,9 @@ body.edition-salvo .dock-ship-svg-box {
 
   /* Full-width compact mobile sea panel + horizontal boat diagrams on TOP of the board */
   body.edition-salvo .sea-panel {
-    width: calc(var(--cell-size) * 20 + 20px);
-    max-width: calc(100vw - 6px);
-    padding: 5px 5px 6px;
+    width: var(--salvo-panel-w);
+    max-width: calc(100vw - 8px);
+    padding: 6px;
     gap: 4px;
   }
 
@@ -1189,11 +1191,12 @@ body.edition-salvo .dock-ship-svg-box {
     --cell-size: clamp(
       13.5px,
       min(
-        calc((100vw - 26px) / 20),
+        calc((100vw - 42px) / 20),
         calc((var(--app-vh, 100dvh) * 0.54 - 22px) / 20)
       ),
       21px
     );
+    --salvo-panel-w: calc(var(--cell-size) * 20 + 30px);
   }
 
   body.edition-salvo.phase-deploy #mobile-salvo-bar {
@@ -1201,7 +1204,9 @@ body.edition-salvo .dock-ship-svg-box {
   }
 
   body.edition-salvo.phase-deploy .sea-panel {
-    width: calc(var(--cell-size) * 20 + 20px);
+    width: var(--salvo-panel-w);
+    max-width: calc(100vw - 8px);
+    padding: 6px;
   }
 
   body.edition-salvo.phase-deploy .board-frame {
@@ -1209,7 +1214,7 @@ body.edition-salvo .dock-ship-svg-box {
   }
 
   body.edition-salvo.phase-deploy .deploy-dock {
-    width: calc(var(--cell-size) * 20 + 20px);
+    width: var(--salvo-panel-w);
     max-width: calc(100vw - 8px);
     padding: 8px 9px;
     gap: 6px;

@@ -15,7 +15,7 @@
   } = global.Battleship;
   const { PHASES } = SalvoState;
 
-  const APP_VERSION = '20270102.4';
+  const APP_VERSION = '20270102.5';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -66,6 +66,7 @@
   let suppressAimClickUntil = 0;
 
   let mobilePeekingOwnSea = false;
+  let mobilePeekingEnemySea = false;
   let mobileGameOverSea = 2;
   let sunkPopupTimer = null;
   let cpuTurnTimer = null;
@@ -972,6 +973,13 @@
     return true;
   }
 
+  function sendP2PSalvoProgress() {
+    if (!game.isP2PMode() || !game.isLocalTurn() || !p2p || !p2p.isConnected()) return;
+    const budget = game.getSalvoBudget(game.state.activePlayer);
+    const plotted = game.state.queuedTargets.length;
+    p2p.send({ type: 'SALVO_PROGRESS', plotted, budget });
+  }
+
   function renderSalvoControls() {
     const phase = game.state.phase;
     const activeId = game.state.activePlayer;
@@ -979,8 +987,18 @@
     const defenderId = game.opponentOf(activeId);
     const defenderName = game.state.players[defenderId].name;
     const isPlottingHuman = canHumanPlotNow();
+    const isWaitingRemoteSalvo =
+      phase === PHASES.SALVO_PLOT &&
+      game.isP2PMode() &&
+      !game.isLocalTurn() &&
+      !(p2pSession && p2pSession.disconnectedMsg);
     const budget = game.getSalvoBudget(activeId);
     const queued = game.state.queuedTargets.length;
+    const remotePlotted = Math.max(
+      0,
+      Math.min(budget, (p2pSession && p2pSession.remotePlottedCount) || 0)
+    );
+    const remoteRemaining = Math.max(0, budget - remotePlotted);
     const ready = isPlottingHuman && queued === budget && budget > 0;
 
     // Desktop topbar controls
@@ -999,6 +1017,12 @@
     } else if (phase === PHASES.WAITING_OPPONENT) {
       els.mobilePlotPill.textContent = 'LOCKED';
       els.mobilePlotPill.classList.remove('salvo-plot-pill--ready');
+    } else if (isWaitingRemoteSalvo) {
+      const remoteFull = budget > 0 && remoteRemaining === 0;
+      els.salvoPlotPill.textContent = `${remotePlotted} / ${budget}`;
+      els.salvoPlotPill.classList.toggle('salvo-plot-pill--ready', remoteFull);
+      els.mobilePlotPill.textContent = `${remotePlotted}/${budget}`;
+      els.mobilePlotPill.classList.toggle('salvo-plot-pill--ready', remoteFull);
     } else {
       els.salvoPlotPill.textContent = `${queued} / ${budget}`;
       els.salvoPlotPill.classList.toggle('salvo-plot-pill--ready', ready);
@@ -1020,6 +1044,11 @@
     } else if (isPlottingHuman) {
       els.btnMobilePeek.classList.remove('hidden');
       els.btnMobilePeek.textContent = mobilePeekingOwnSea ? '🎯 Target Sea' : '👁 Peek My Sea';
+    } else if (isWaitingRemoteSalvo) {
+      els.btnMobilePeek.classList.remove('hidden');
+      els.btnMobilePeek.textContent = mobilePeekingEnemySea
+        ? '🛡️ Back to My Sea'
+        : `👁 View ${activeName}'s Sea`;
     } else {
       els.btnMobilePeek.classList.add('hidden');
     }
@@ -1041,7 +1070,10 @@
         els.mobileTurnText.textContent = 'Calculating barrage…';
       } else if (game.isP2PMode() && !game.isLocalTurn()) {
         els.mobileTurnBadge.textContent = `${activeName.toUpperCase()}`;
-        els.mobileTurnText.textContent = `Waiting for ${activeName}'s salvo…`;
+        els.mobileTurnText.textContent =
+          remoteRemaining > 0
+            ? `${remoteRemaining} left to plot${mobilePeekingEnemySea ? ' • Enemy Sea' : ''}`
+            : `All ${budget} locked — brace!`;
       } else {
         els.mobileTurnBadge.textContent = game.isP2PMode() ? 'YOUR SALVO' : `${activeName.toUpperCase()}`;
         els.mobileTurnText.textContent = mobilePeekingOwnSea
@@ -1097,7 +1129,8 @@
       if (game.isCpuTurn()) {
         mobileSeaToShow = 1; // Show P1's sea while CPU prepares to strike it
       } else if (game.isP2PMode() && !game.isLocalTurn()) {
-        mobileSeaToShow = game.getLocalPlayerId(); // Show own sea while remote opponent plots against it
+        const localId = game.getLocalPlayerId();
+        mobileSeaToShow = mobilePeekingEnemySea ? game.opponentOf(localId) : localId;
       } else {
         mobileSeaToShow = mobilePeekingOwnSea ? activeId : defenderId;
       }
@@ -1189,11 +1222,19 @@
           els.turnBadge.textContent = 'CPU SALVO';
           els.turnInstruction.textContent = `${p2.name} is plotting a ${budget}-shot salvo…`;
         } else {
+          const remotePlotted = Math.max(
+            0,
+            Math.min(budget, (p2pSession && p2pSession.remotePlottedCount) || 0)
+          );
+          const remoteRemaining = Math.max(0, budget - remotePlotted);
           els.seaPanels[activeId].classList.add('sea-panel--shooter');
           els.seaBadges[activeId].textContent = 'PLOTTING…';
           els.seaBadges[defenderId].textContent = 'YOUR SEA';
           els.turnBadge.textContent = `${game.state.players[activeId].name.toUpperCase()}`;
-          els.turnInstruction.textContent = `Waiting for ${game.state.players[activeId].name} to plot a ${budget}-shot salvo over Wi-Fi…`;
+          els.turnInstruction.textContent =
+            remoteRemaining > 0
+              ? `Waiting for ${game.state.players[activeId].name} — ${remoteRemaining} shot${remoteRemaining === 1 ? '' : 's'} left to plot`
+              : `${game.state.players[activeId].name} locked all ${budget} targets — brace for impact!`;
         }
       } else if (phase === PHASES.BARRAGE_ANIMATING) {
         els.seaPanels[activeId].classList.add('sea-panel--shooter');
@@ -1403,6 +1444,7 @@
     hoverCoord = null;
     salvoAim = null;
     mobilePeekingOwnSea = false;
+    mobilePeekingEnemySea = false;
     game.returnToTitle();
     clearAllGhosts();
     clearAimCrosshairs();
@@ -1772,6 +1814,8 @@
     salvoAim = null;
     clearAimCrosshairs();
     mobilePeekingOwnSea = false;
+    mobilePeekingEnemySea = false;
+    if (p2pSession) p2pSession.remotePlottedCount = 0;
     renderAll();
     renderFiringFleetStrip(salvo);
 
@@ -1889,6 +1933,8 @@
       }, 650);
     } else {
       mobilePeekingOwnSea = false;
+      mobilePeekingEnemySea = false;
+      if (p2pSession) p2pSession.remotePlottedCount = 0;
       renderAll();
       scheduleCpuSalvoIfNeeded();
     }
@@ -1931,7 +1977,10 @@
     p2pSession.remoteCommitHash = null;
     p2pSession.commitVerified = null;
     p2pSession.awaitingResult = false;
+    p2pSession.remotePlottedCount = 0;
     p2pSession.disconnectedMsg = null;
+    mobilePeekingOwnSea = false;
+    mobilePeekingEnemySea = false;
 
     game.startNewMatch({
       mode: 'p2p',
@@ -1998,6 +2047,15 @@
             null,
             `Both 20×20 fleets locked over Wi-Fi! ${firstPlayer.name} plots the opening ${game.getSalvoBudget(game.state.activePlayer)}-shot salvo.`
           );
+        }
+        return;
+      }
+
+      if (msg.type === 'SALVO_PROGRESS' && game.isP2PMode()) {
+        if (game.state.phase === PHASES.SALVO_PLOT && !game.isLocalTurn()) {
+          const budget = game.getSalvoBudget(game.state.activePlayer);
+          p2pSession.remotePlottedCount = Math.max(0, Math.min(budget, Number(msg.plotted) || 0));
+          renderStageLayout();
         }
         return;
       }
@@ -2169,6 +2227,7 @@
           Audio.playRotate();
           renderPlotsForPlayer(playerId);
           renderStageLayout();
+          sendP2PSalvoProgress();
         } else if (res.action === 'full') {
           setTicker('FULL', null, `All ${res.budget} salvo targets are plotted. Press 🔥 FIRE SALVO or tap a pin to move it.`);
         }
@@ -2317,6 +2376,7 @@
           Audio.playRotate();
           renderPlotsForPlayer(playerId);
           renderStageLayout();
+          sendP2PSalvoProgress();
         } else if (res && res.action === 'full') {
           setTicker('FULL', null, `All ${res.budget} salvo targets plotted. Tap 🔥 FIRE or drag a pin to adjust.`);
         }
@@ -2895,6 +2955,7 @@
       game.clearQueuedTargets();
       renderPlotsForPlayer(game.opponentOf(game.state.activePlayer));
       renderStageLayout();
+      sendP2PSalvoProgress();
     }
 
     function handleFireSalvo() {
@@ -2911,6 +2972,16 @@
     els.btnMobilePeek.addEventListener('click', () => {
       if (game.state.phase === PHASES.GAME_OVER) {
         mobileGameOverSea = mobileGameOverSea === 1 ? 2 : 1;
+        renderStageLayout();
+        return;
+      }
+      if (
+        game.state.phase === PHASES.SALVO_PLOT &&
+        game.isP2PMode() &&
+        !game.isLocalTurn() &&
+        !(p2pSession && p2pSession.disconnectedMsg)
+      ) {
+        mobilePeekingEnemySea = !mobilePeekingEnemySea;
         renderStageLayout();
         return;
       }

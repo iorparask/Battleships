@@ -2688,11 +2688,11 @@ body[data-theme="white"] .history-pill--hit {
 
   /* Deployment phase (player holds the phone right-side-up in their hands; rail hidden) */
   body.phase-deploy {
-    --cell-size: clamp(25px, min(calc((100vw - 36px) / 11.15), calc((var(--app-vh, 100dvh) * 0.49 - 20px) / 10.6)), 38px);
+    --cell-size: clamp(25px, min(calc((100vw - 44px) / 11.2), calc((var(--app-vh, 100dvh) * 0.49 - 20px) / 10.6)), 38px);
   }
 
   body.phase-deploy .sea-panel {
-    width: calc(var(--cell-size) * 10 + var(--header-size) * 2 + 22px);
+    width: calc(var(--cell-size) * 10 + var(--header-size) * 2 + 30px);
   }
 
   body.phase-deploy .board-frame {
@@ -2749,7 +2749,7 @@ body[data-theme="white"] .history-pill--hit {
 
   /* Compact mobile deployment dock sized so Confirm Fleet fits without scrolling */
   .deploy-dock {
-    width: calc(var(--cell-size) * 10 + var(--header-size) * 2 + 24px);
+    width: calc(var(--cell-size) * 10 + var(--header-size) * 2 + 30px);
     max-width: calc(100vw - 12px);
     padding: 9px 11px;
     gap: 7px;
