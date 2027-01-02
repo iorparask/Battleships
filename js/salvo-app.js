@@ -15,7 +15,7 @@
   } = global.Battleship;
   const { PHASES } = SalvoState;
 
-  const APP_VERSION = '20270102.3';
+  const APP_VERSION = '20270102.4';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -1328,6 +1328,8 @@
 
     els.victoryHeading.textContent = `${winner.name} Wins!`;
     els.victorySub.textContent = `All 7 of ${loser.name}'s ships destroyed in ${winner.stats.salvosFired} salvos (${winner.stats.shotsFired} total shells). Both 20×20 fleets are now revealed.`;
+    els.btnPlayAgain.textContent = 'Play Again';
+    els.btnPlayAgain.disabled = false;
 
     const fairPlayBadge =
       game.isP2PMode() && p2pSession && p2pSession.commitVerified !== null
@@ -1386,7 +1388,10 @@
     matchGeneration += 1;
     cancelPendingCpuTurn();
     cannonFX.cancel();
-    if (p2p) p2p.close();
+    if (p2p) {
+      if (p2p.isConnected()) p2p.send({ type: 'PEER_LEFT' });
+      p2p.close();
+    }
     p2pSession = null;
     hideFiringFleetStrip();
     hideSunkPopup();
@@ -1916,6 +1921,8 @@
     els.victoryModal.classList.add('hidden');
     els.mobileMenuModal.classList.add('hidden');
     els.titleOverlay.classList.add('hidden');
+    els.btnPlayAgain.textContent = 'Play Again';
+    els.btnPlayAgain.disabled = false;
 
     p2pSession.localLocked = false;
     p2pSession.remoteReady = false;
@@ -1967,7 +1974,10 @@
       }
 
       if (msg.type === 'GUEST_HELLO' && p2pSession.role === 'host') {
-        const guestName = (msg.name || 'Player 2').trim() || 'Player 2';
+        let guestName = (msg.name || 'Player 2').trim() || 'Player 2';
+        if (guestName === 'Player 1' && p2pSession.hostConfig.p1Name === 'Player 1') {
+          guestName = 'Player 2';
+        }
         p2pSession.hostConfig.p2Name = guestName;
         p2p.send({ type: 'MATCH_CONFIG', config: p2pSession.hostConfig });
         startP2PMatchFromConfig(p2pSession.hostConfig);
@@ -2058,7 +2068,12 @@
         return;
       }
 
-      if (msg.type === 'REMATCH' && game.isP2PMode() && p2pSession.role === 'host') {
+      if (
+        msg.type === 'REMATCH' &&
+        game.isP2PMode() &&
+        p2pSession.role === 'host' &&
+        game.state.phase === PHASES.GAME_OVER
+      ) {
         p2pSession.hostConfig.firstPlayer = els.optRandomFirst.checked
           ? Math.random() < 0.5
             ? 1
@@ -2068,6 +2083,14 @@
             : 1;
         p2p.send({ type: 'MATCH_CONFIG', config: p2pSession.hostConfig });
         startP2PMatchFromConfig(p2pSession.hostConfig);
+        return;
+      }
+
+      if (msg.type === 'PEER_LEFT' && game.isP2PMode()) {
+        p2pSession.disconnectedMsg = 'Opponent left for Match Setup';
+        p2pSession.awaitingResult = false;
+        renderStageLayout();
+        setTicker('OFFLINE', 'miss', 'Opponent left for Match Setup — click New Match to pair again.');
       }
     });
   }
@@ -2565,6 +2588,16 @@
         ? 'Commander Name'
         : 'Left Sea Commander';
 
+    // Auto-default Guest (red player / P2) to "Player 2" when untouched, and restore "Player 1" for Host/PvP/CPU
+    const curName = (els.inputP1Name.value || '').trim();
+    if (isP2p && selectedP2PRole === 'join') {
+      if (curName === '' || curName === 'Player 1') {
+        els.inputP1Name.value = 'Player 2';
+      }
+    } else if (curName === 'Player 2') {
+      els.inputP1Name.value = 'Player 1';
+    }
+
     if (els.detailsSalvoOptions) {
       els.detailsSalvoOptions.classList.toggle('hidden', isP2p && selectedP2PRole === 'join');
     }
@@ -2933,7 +2966,6 @@
     els.btnInspectBoards.addEventListener('click', () => els.victoryModal.classList.add('hidden'));
     els.btnPlayAgain.addEventListener('click', () => {
       if (game.isP2PMode() && p2p && p2p.isConnected() && p2pSession) {
-        els.victoryModal.classList.add('hidden');
         if (p2pSession.role === 'host') {
           p2pSession.hostConfig.firstPlayer = els.optRandomFirst.checked
             ? Math.random() < 0.5
@@ -2942,16 +2974,16 @@
             : p2pSession.hostConfig.firstPlayer === 1
               ? 2
               : 1;
-          p2p.send({ type: 'MATCH_CONFIG', config: p2pSession.hostConfig });
-          startP2PMatchFromConfig(p2pSession.hostConfig);
-        } else {
-          p2p.send({ type: 'REMATCH' });
-          els.turnBadge.textContent = 'REMATCH';
-          els.turnInstruction.textContent = 'Requesting rematch from Host…';
-          els.mobileTurnBadge.textContent = 'REMATCH';
-          els.mobileTurnText.textContent = 'Requesting rematch…';
+          if (p2p.send({ type: 'MATCH_CONFIG', config: p2pSession.hostConfig })) {
+            els.victoryModal.classList.add('hidden');
+            startP2PMatchFromConfig(p2pSession.hostConfig);
+            return;
+          }
+        } else if (p2p.send({ type: 'REMATCH' })) {
+          els.btnPlayAgain.textContent = 'Starting rematch…';
+          els.btnPlayAgain.disabled = true;
+          return;
         }
-        return;
       }
       openTitleSetup();
     });

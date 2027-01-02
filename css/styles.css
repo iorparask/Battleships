@@ -2933,12 +2933,13 @@ body[data-theme="white"] .history-pill--hit {
     padding: 26px 20px;
   }
 
-  /* 2-Device P2P Guest: place Enemy (Host) Sea at TOP and Own (Guest) Sea at BOTTOM, both upright */
-  body.mode-p2p.p2p-guest #lane-1 {
+  /* 2-Device P2P Guest (battle only): Enemy (Host) Sea on TOP and Own (Guest) Sea on BOTTOM, both upright.
+     During phase-deploy, deploy-p2 keeps Guest's Sea on TOP and Deploy Dock on BOTTOM. */
+  body.mode-p2p.p2p-guest.phase-battle #lane-1 {
     order: 1;
   }
 
-  body.mode-p2p.p2p-guest #lane-2 {
+  body.mode-p2p.p2p-guest.phase-battle #lane-2 {
     order: 3;
   }
 

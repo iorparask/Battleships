@@ -4,7 +4,7 @@
   const { Rules, Placement, State, AI, ShipsSVG, Audio, CannonFX, P2PRTC, P2PUI } = global.Battleship;
   const { PHASES } = State;
 
-  const APP_VERSION = '20270102.3';
+  const APP_VERSION = '20270102.4';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -283,7 +283,8 @@
       'H',
       { sunk: true, mini: true, style: activeFleetStyle }
     )}</div>`;
-    const flipForP2 = isMobilePortrait() && !game.isCpuMode() && attackerId === 2;
+    const flipForP2 =
+      isMobilePortrait() && game.state.options.mode === 'pvp' && attackerId === 2;
     els.sunkPopup.classList.toggle('sunk-popup--flipped', flipForP2);
     els.sunkPopup.classList.remove('hidden');
     sunkPopupTimer = setTimeout(() => {
@@ -351,8 +352,24 @@
     if (els.p2pRoleSection) els.p2pRoleSection.classList.toggle('hidden', !isP2p);
     els.fieldP2Name.classList.toggle('hidden', isSingleName);
     els.nameInputsRow.classList.toggle('name-inputs--single', isSingleName);
-    els.labelP1Name.textContent = isSingleName ? 'Your Commander Name' : 'Left Sea Commander';
+    els.labelP1Name.textContent = isP2p
+      ? selectedP2PRole === 'host'
+        ? 'Your Name (Host / P1)'
+        : 'Your Name (Guest / P2)'
+      : isCpu
+        ? 'Your Commander Name'
+        : 'Left Sea Commander';
     els.inputP2Name.required = !isSingleName;
+
+    // Auto-default Guest (red player / P2) to "Player 2" when untouched, and restore "Player 1" for Host/PvP/CPU
+    const curName = (els.inputP1Name.value || '').trim();
+    if (isP2p && selectedP2PRole === 'join') {
+      if (curName === '' || curName === 'Player 1') {
+        els.inputP1Name.value = 'Player 2';
+      }
+    } else if (curName === 'Player 2') {
+      els.inputP1Name.value = 'Player 1';
+    }
 
     if (els.btnP2pHost && els.btnP2pJoin) {
       const isHost = selectedP2PRole === 'host';
@@ -399,6 +416,7 @@
     const fireRule = game.state.options.confirmToFire ? 'Confirm to fire' : 'Direct tap to fire';
     els.rulesActiveSummary.textContent = `Active: ${modeRule} • ${turnRule} • ${adjRule} • ${fireRule}`;
     els.rulesOptBonusTurn.checked = game.state.options.bonusTurnOnHit;
+    els.rulesOptBonusTurn.disabled = game.isP2PMode();
     if (els.rulesOptConfirmFire) {
       els.rulesOptConfirmFire.checked = game.state.options.confirmToFire;
     }
@@ -1090,6 +1108,8 @@
     const winner = game.state.players[winnerId];
     els.victoryHeading.textContent = `${winner.name} Wins!`;
     els.victorySub.textContent = `All 5 enemy warships sunk in ${game.state.turnNumber} turns. Both fleets are now revealed.`;
+    els.btnPlayAgain.textContent = 'Play Again';
+    els.btnPlayAgain.disabled = false;
 
     const fairPlayBadge =
       game.isP2PMode() && p2pSession && p2pSession.commitVerified !== null
@@ -1217,6 +1237,7 @@
       const pid = phase === PHASES.P1_DEPLOY ? 1 : 2;
       const other = game.opponentOf(pid);
       clearBoardVisuals(other);
+      renderPegsOnBoard(pid);
 
       els.seaPanels[pid].classList.add('sea-panel--deploy');
       els.seaPanels[other].classList.add('hidden');
@@ -1892,6 +1913,11 @@
     clearAimedTarget();
     lastTurnWasBonus = false;
     els.victoryModal.classList.add('hidden');
+    if (els.mobileMenuModal) els.mobileMenuModal.classList.add('hidden');
+    els.btnPlayAgain.textContent = 'Play Again';
+    els.btnPlayAgain.disabled = false;
+    clearBoardVisuals(1);
+    clearBoardVisuals(2);
 
     p2pSession.localLocked = false;
     p2pSession.remoteReady = false;
@@ -1940,7 +1966,10 @@
       }
 
       if (msg.type === 'GUEST_HELLO' && p2pSession.role === 'host') {
-        const guestName = (msg.name || 'Player 2').trim() || 'Player 2';
+        let guestName = (msg.name || 'Player 2').trim() || 'Player 2';
+        if (guestName === 'Player 1' && p2pSession.hostConfig.p1Name === 'Player 1') {
+          guestName = 'Player 2';
+        }
         p2pSession.hostConfig.p2Name = guestName;
         p2p.send({ type: 'MATCH_CONFIG', config: p2pSession.hostConfig });
         startP2PMatchFromConfig(p2pSession.hostConfig);
@@ -2017,7 +2046,12 @@
         return;
       }
 
-      if (msg.type === 'REMATCH' && game.isP2PMode() && p2pSession.role === 'host') {
+      if (
+        msg.type === 'REMATCH' &&
+        game.isP2PMode() &&
+        p2pSession.role === 'host' &&
+        game.state.phase === PHASES.GAME_OVER
+      ) {
         p2pSession.hostConfig.firstPlayer = els.optRandomFirst.checked
           ? Math.random() < 0.5
             ? 1
@@ -2027,6 +2061,13 @@
             : 1;
         p2p.send({ type: 'MATCH_CONFIG', config: p2pSession.hostConfig });
         startP2PMatchFromConfig(p2pSession.hostConfig);
+        return;
+      }
+
+      if (msg.type === 'PEER_LEFT' && game.isP2PMode()) {
+        p2pSession.disconnectedMsg = 'Opponent left for Match Setup';
+        p2pSession.awaitingResult = false;
+        renderAll();
       }
     });
   }
@@ -2362,7 +2403,7 @@
   if (els.btnMobileNewGame) {
     els.btnMobileNewGame.addEventListener('click', () => {
       els.mobileMenuModal.classList.add('hidden');
-      els.btnNewGame.click();
+      openNewMatchMenu();
     });
   }
   if (els.btnMobileVictory) {
@@ -2414,7 +2455,10 @@
     matchGeneration++;
     cancelCpuTurn();
     cannonFX.cancel();
-    if (p2p) p2p.close();
+    if (p2p) {
+      if (p2p.isConnected()) p2p.send({ type: 'PEER_LEFT' });
+      p2p.close();
+    }
     p2pSession = null;
     hideSunkPopup();
     clearAimedTarget();
@@ -2457,12 +2501,15 @@
           : p2pSession.hostConfig.firstPlayer === 1
             ? 2
             : 1;
-        p2p.send({ type: 'MATCH_CONFIG', config: p2pSession.hostConfig });
-        startP2PMatchFromConfig(p2pSession.hostConfig);
-      } else {
-        p2p.send({ type: 'REMATCH' });
+        if (p2p.send({ type: 'MATCH_CONFIG', config: p2pSession.hostConfig })) {
+          startP2PMatchFromConfig(p2pSession.hostConfig);
+          return;
+        }
+      } else if (p2p.send({ type: 'REMATCH' })) {
+        els.btnPlayAgain.textContent = 'Starting rematch…';
+        els.btnPlayAgain.disabled = true;
+        return;
       }
-      return;
     }
     openNewMatchMenu();
   });

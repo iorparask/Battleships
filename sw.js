@@ -1,4 +1,4 @@
-const CACHE_NAME = 'battleships-cache-20270102.3';
+const CACHE_NAME = 'battleships-cache-20270102.4';
 const ASSETS = [
   './',
   './index.html',
