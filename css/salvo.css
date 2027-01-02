@@ -236,7 +236,7 @@ body.edition-salvo.phase-battle .sea-grid-wrap {
   touch-action: none;
 }
 
-/* Real 400m-altitude tiled aerial ocean texture (low contrast so faded 20x20 gridlines stay crisp) */
+/* Real 400m-altitude tiled aerial ocean texture (filter pre-baked into JPEG — zero runtime GPU filter cost!) */
 body.edition-salvo .sea-grid-wrap::before {
   content: '';
   position: absolute;
@@ -247,27 +247,28 @@ body.edition-salvo .sea-grid-wrap::before {
   background-repeat: repeat;
   background-position: 0 0;
   opacity: 0.44;
-  filter: contrast(0.74) brightness(1.06) saturate(0.92);
   pointer-events: none;
 }
 
-/* Realistic animated whitecap wave GIF overlay (strictly below ships, pegs & plot pins) */
+/* Realistic animated whitecap wave GIF overlay (strictly below ships, pegs & plot pins; pure translate3d!) */
 .sea-waves-layer {
   position: absolute;
   inset: 0;
   z-index: 1;
   pointer-events: none;
   overflow: hidden;
+  contain: layout style paint;
 }
 
 .sea-wave-gif {
   position: absolute;
+  left: 0;
+  top: 0;
   display: block;
   height: auto;
   pointer-events: none;
   user-select: none;
   will-change: transform, opacity;
-  filter: drop-shadow(0 2px 3px rgba(5, 24, 48, 0.32));
 }
 
 /* Living Ocean Ambient Wave, Buoy & Marine Wildlife Canvas (strictly below ships, pegs & pins) */
@@ -278,6 +279,7 @@ body.edition-salvo .sea-grid-wrap::before {
   height: 100%;
   z-index: 1;
   pointer-events: none;
+  contain: strict;
 }
 
 body.edition-salvo .cells-layer {
@@ -379,23 +381,23 @@ body.edition-salvo .peg--miss {
   border-width: clamp(1.2px, calc(var(--cell-size) * 0.065), 2.5px);
 }
 
-/* True 32-bit RGBA volumetric animated fire WebP — compact so sunken ship hulls stay clearly visible! */
-.hit-flame-gif {
+/* Single shared Canvas2D RGBA fire sprite-atlas layer (replaces up to 33 animated WebP DOM decoders!) */
+.fire-fx-canvas {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 90%;
-  height: 106%;
-  transform: translate(-50%, -62%);
-  object-fit: contain;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
   pointer-events: none;
-  z-index: 2;
+  contain: strict;
 }
 
-.peg-slot--sunk-fire .hit-flame-gif {
-  width: 100%;
-  height: 120%;
-  transform: translate(-50%, -66%);
+body.edition-salvo .pegs-layer {
+  contain: layout style;
+}
+
+body.edition-salvo .plots-layer {
+  contain: layout style;
 }
 
 /* ---------- Photorealistic Raster PNG Ship Sprites & Team Waterlines ---------- */
@@ -459,6 +461,15 @@ body.edition-salvo .placed-ship {
   pointer-events: none;
   user-select: none;
   filter: drop-shadow(0 3px 5px rgba(3, 12, 24, 0.7));
+}
+
+/* Low-power Android phones: skip expensive per-ship Gaussian drop-shadow blur passes */
+body.perf-lite .ship-sprite-img {
+  filter: none;
+}
+
+body.perf-lite .ship-sprite--sunk .ship-sprite-img {
+  filter: brightness(0.76) saturate(0.84);
 }
 
 .ship-sprite-img--profile {

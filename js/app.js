@@ -4,7 +4,7 @@
   const { Rules, Placement, State, AI, ShipsSVG, Audio, CannonFX } = global.Battleship;
   const { PHASES } = State;
 
-  const APP_VERSION = '20261230.2';
+  const APP_VERSION = '20270102.1';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -1325,17 +1325,38 @@
 
         if (resolved.isHit) {
           const panel = els.seaPanels[defenderId];
-          if (panel._shakeTimer) {
-            clearTimeout(panel._shakeTimer);
-            panel._shakeTimer = null;
-          }
-          panel.classList.remove('sea-panel--shake');
-          void panel.offsetWidth; // trigger reflow for repeated hits
-          panel.classList.add('sea-panel--shake');
-          panel._shakeTimer = setTimeout(() => {
+          const frame = panel && panel.querySelector('.board-frame');
+          if (frame && typeof frame.animate === 'function') {
+            if (panel._shakeAnim) {
+              try {
+                panel._shakeAnim.cancel();
+              } catch (_) {}
+            }
+            panel._shakeAnim = frame.animate(
+              [
+                { transform: 'translate3d(0, 0, 0)' },
+                { transform: 'translate3d(-3px, 1px, 0)', offset: 0.15 },
+                { transform: 'translate3d(4px, -2px, 0)', offset: 0.3 },
+                { transform: 'translate3d(-4px, 2px, 0)', offset: 0.5 },
+                { transform: 'translate3d(4px, -2px, 0)', offset: 0.7 },
+                { transform: 'translate3d(-3px, 1px, 0)', offset: 0.85 },
+                { transform: 'translate3d(0, 0, 0)' }
+              ],
+              { duration: 240, easing: 'cubic-bezier(0.36, 0.07, 0.19, 0.97)' }
+            );
+          } else if (panel) {
+            if (panel._shakeTimer) {
+              clearTimeout(panel._shakeTimer);
+              panel._shakeTimer = null;
+            }
             panel.classList.remove('sea-panel--shake');
-            panel._shakeTimer = null;
-          }, 280);
+            void panel.offsetWidth;
+            panel.classList.add('sea-panel--shake');
+            panel._shakeTimer = setTimeout(() => {
+              panel.classList.remove('sea-panel--shake');
+              panel._shakeTimer = null;
+            }, 280);
+          }
         }
 
         if (resolved.fullSunkShip) {

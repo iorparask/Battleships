@@ -5,7 +5,7 @@
     global.Battleship;
   const { PHASES } = SalvoState;
 
-  const APP_VERSION = '20261230.2';
+  const APP_VERSION = '20270102.1';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -154,6 +154,10 @@
       1: document.getElementById('sea-fx-1'),
       2: document.getElementById('sea-fx-2')
     },
+    fireFxCanvases: {
+      1: document.getElementById('fire-fx-1'),
+      2: document.getElementById('fire-fx-2')
+    },
 
     firingFleetStrip: document.getElementById('firing-fleet-strip'),
     firingFleetLabel: document.getElementById('firing-fleet-label'),
@@ -271,6 +275,11 @@
      1. Build Static 20x20 Grid DOMs & Palette Controls
      ======================================================================== */
 
+  // O(1) cached 20x20 board DOM references (eliminates 400-cell getElementById scans mid-barrage!)
+  const cellElements = { 1: [], 2: [] };
+  const pegSlotElements = { 1: [], 2: [] };
+  const plotPinElements = { 1: new Map(), 2: new Map() };
+
   function buildBoardDOM(playerId) {
     const colH = els.colHeaders[playerId];
     const rowH = els.rowHeaders[playerId];
@@ -295,8 +304,12 @@
 
     const cellsFrag = document.createDocumentFragment();
     const pegsFrag = document.createDocumentFragment();
+    cellElements[playerId] = [];
+    pegSlotElements[playerId] = [];
 
     for (let r = 0; r < SalvoRules.BOARD_SIZE; r++) {
+      cellElements[playerId][r] = [];
+      pegSlotElements[playerId][r] = [];
       for (let c = 0; c < SalvoRules.BOARD_SIZE; c++) {
         const cell = document.createElement('div');
         cell.className = 'sea-cell cell-open';
@@ -308,11 +321,13 @@
         cell.setAttribute('role', 'gridcell');
         cell.setAttribute('aria-label', `${SalvoRules.coordLabel(r, c)}`);
         cellsFrag.appendChild(cell);
+        cellElements[playerId][r][c] = cell;
 
         const slot = document.createElement('div');
         slot.className = 'peg-slot';
         slot.id = `peg-${playerId}-${r}-${c}`;
         pegsFrag.appendChild(slot);
+        pegSlotElements[playerId][r][c] = slot;
       }
     }
 
@@ -452,24 +467,6 @@
      2. Rendering: 20x20 Seas, Non-Linear Ships, Flames, Pegs, Plot Pins
      ======================================================================== */
 
-  function createFlamesGridMarkup(shipId, rotation) {
-    const offsets = SalvoRules.getRotationOffsets(shipId, rotation);
-    const bounds = SalvoRules.getRotationBounds(shipId, rotation);
-    let cells = '';
-    for (let i = 0; i < offsets.length; i++) {
-      const o = offsets[i];
-      const left = (o.dc / bounds.cols) * 100;
-      const top = (o.dr / bounds.rows) * 100;
-      const w = (1 / bounds.cols) * 100;
-      const h = (1 / bounds.rows) * 100;
-      cells += `
-        <span class="flame-cell-abs" style="left:${left}%;top:${top}%;width:${w}%;height:${h}%;">
-          <img class="hit-flame-gif" src="assets/fire.webp" alt="" draggable="false" />
-        </span>`;
-    }
-    return `<div class="ship-flames-grid" aria-hidden="true">${cells}</div>`;
-  }
-
   function renderShipsForPlayer(playerId) {
     const layer = els.shipsLayers[playerId];
     layer.innerHTML = '';
@@ -547,13 +544,46 @@
     });
   }
 
-  const HIT_FLAME_GIF =
-    '<img class="hit-flame-gif" src="assets/fire.webp" alt="" draggable="false" aria-hidden="true" />';
+  function renderSinglePeg(playerId, row, col, isSunkCell) {
+    const player = game.state.players[playerId];
+    const val = player.shotsReceived[row][col];
+    const slot = pegSlotElements[playerId][row] && pegSlotElements[playerId][row][col];
+    const cellEl = cellElements[playerId][row] && cellElements[playerId][row][col];
+    if (!slot || !cellEl) return;
+
+    if (val === null) {
+      if (slot.firstChild) slot.innerHTML = '';
+      delete slot.dataset.pegState;
+      slot.classList.remove('peg-slot--sunk-fire');
+      cellEl.classList.add('cell-open');
+      cellEl.classList.remove('cell-targeted');
+    } else if (val === 'hit') {
+      const wantState = isSunkCell ? 'hit-sunk' : 'hit';
+      if (slot.dataset.pegState !== wantState) {
+        slot.dataset.pegState = wantState;
+        if (!slot.firstChild) {
+          slot.innerHTML = '<span class="peg peg--hit"></span>';
+        }
+      }
+      slot.classList.toggle('peg-slot--sunk-fire', Boolean(isSunkCell));
+      cellEl.classList.remove('cell-open');
+      cellEl.classList.add('cell-targeted');
+      if (fireFX) fireFX.addFlame(playerId, row, col, Boolean(isSunkCell));
+    } else {
+      if (slot.dataset.pegState !== 'miss') {
+        slot.dataset.pegState = 'miss';
+        slot.innerHTML = '<span class="peg peg--miss"></span>';
+      }
+      slot.classList.remove('peg-slot--sunk-fire');
+      cellEl.classList.remove('cell-open');
+      cellEl.classList.add('cell-targeted');
+    }
+  }
 
   function renderPegsForPlayer(playerId) {
     const player = game.state.players[playerId];
     const shots = player.shotsReceived;
-    const cells = els.cellsLayers[playerId].children;
+    const activeFlames = [];
 
     // Build sunk-cell lookup so flames roar extra tall & bright on sunk vessels
     const sunkCellKeys = new Set();
@@ -568,12 +598,13 @@
     for (let r = 0; r < SalvoRules.BOARD_SIZE; r++) {
       for (let c = 0; c < SalvoRules.BOARD_SIZE; c++) {
         const val = shots[r][c];
-        const slot = document.getElementById(`peg-${playerId}-${r}-${c}`);
-        const cellEl = cells[r * SalvoRules.BOARD_SIZE + c];
+        const slot = pegSlotElements[playerId][r] && pegSlotElements[playerId][r][c];
+        const cellEl = cellElements[playerId][r] && cellElements[playerId][r][c];
         if (!slot || !cellEl) continue;
 
         if (val === null) {
           if (slot.firstChild) slot.innerHTML = '';
+          delete slot.dataset.pegState;
           slot.classList.remove('peg-slot--sunk-fire');
           cellEl.classList.add('cell-open');
           cellEl.classList.remove('cell-targeted');
@@ -582,11 +613,14 @@
           const wantState = isSunkCell ? 'hit-sunk' : 'hit';
           if (slot.dataset.pegState !== wantState) {
             slot.dataset.pegState = wantState;
-            slot.innerHTML = `<span class="peg peg--hit"></span>${HIT_FLAME_GIF}`;
+            if (!slot.firstChild) {
+              slot.innerHTML = '<span class="peg peg--hit"></span>';
+            }
           }
           slot.classList.toggle('peg-slot--sunk-fire', isSunkCell);
           cellEl.classList.remove('cell-open');
           cellEl.classList.add('cell-targeted');
+          activeFlames.push({ row: r, col: c, sunk: isSunkCell });
         } else {
           if (slot.dataset.pegState !== 'miss') {
             slot.dataset.pegState = 'miss';
@@ -598,12 +632,27 @@
         }
       }
     }
+
+    if (fireFX) {
+      fireFX.setFlames(playerId, activeFlames);
+    }
+  }
+
+  function removeSinglePlotPin(playerId, row, col) {
+    const key = `${row},${col}`;
+    const map = plotPinElements[playerId];
+    const el = map && map.get(key);
+    if (el) {
+      el.remove();
+      map.delete(key);
+    }
   }
 
   function renderPlotsForPlayer(playerId) {
     const layer = els.plotsLayers[playerId];
     if (!layer) return;
     layer.innerHTML = '';
+    plotPinElements[playerId].clear();
 
     const phase = game.state.phase;
     const defenderId = game.opponentOf(game.state.activePlayer);
@@ -629,6 +678,7 @@
       div.style.left = `${p.col * 5}%`;
       div.style.top = `${p.row * 5}%`;
       div.innerHTML = `<span class="plot-pin-badge">${p.num}</span>`;
+      plotPinElements[playerId].set(`${p.row},${p.col}`, div);
       frag.appendChild(div);
     }
     layer.appendChild(frag);
@@ -1072,6 +1122,7 @@
 
     els.btnShowVictory.classList.toggle('hidden', phase !== PHASES.GAME_OVER);
     renderSalvoControls();
+    if (fireFX) fireFX.resize();
   }
 
   function renderHistoryTicker() {
@@ -1110,6 +1161,7 @@
     }
     renderHistoryTicker();
     if (seaFX) seaFX.resize();
+    if (fireFX) fireFX.resize();
   }
 
   /* ========================================================================
@@ -1446,6 +1498,28 @@
 
   function triggerPanelShake(panel) {
     if (!panel) return;
+    const frame = panel.querySelector('.board-frame');
+    // Compositor-only Web Animations API: zero forced synchronous reflow (offsetWidth) & zero stale CSS class!
+    if (frame && typeof frame.animate === 'function') {
+      if (panel._shakeAnim) {
+        try {
+          panel._shakeAnim.cancel();
+        } catch (_) {}
+      }
+      panel._shakeAnim = frame.animate(
+        [
+          { transform: 'translate3d(0, 0, 0)' },
+          { transform: 'translate3d(-3px, 1px, 0)', offset: 0.15 },
+          { transform: 'translate3d(4px, -2px, 0)', offset: 0.3 },
+          { transform: 'translate3d(-4px, 2px, 0)', offset: 0.5 },
+          { transform: 'translate3d(4px, -2px, 0)', offset: 0.7 },
+          { transform: 'translate3d(-3px, 1px, 0)', offset: 0.85 },
+          { transform: 'translate3d(0, 0, 0)' }
+        ],
+        { duration: 240, easing: 'cubic-bezier(0.36, 0.07, 0.19, 0.97)' }
+      );
+      return;
+    }
     if (panel._shakeTimer) {
       clearTimeout(panel._shakeTimer);
       panel._shakeTimer = null;
@@ -1463,6 +1537,12 @@
     [1, 2].forEach((pid) => {
       const panel = els.seaPanels[pid];
       if (!panel) return;
+      if (panel._shakeAnim) {
+        try {
+          panel._shakeAnim.cancel();
+        } catch (_) {}
+        panel._shakeAnim = null;
+      }
       if (panel._shakeTimer) {
         clearTimeout(panel._shakeTimer);
         panel._shakeTimer = null;
@@ -1473,6 +1553,9 @@
 
   function hideFiringFleetStrip() {
     clearPanelShakes();
+    if (seaFX && typeof seaFX.setPaused === 'function') {
+      seaFX.setPaused(false);
+    }
     const strip = els.firingFleetStrip;
     if (!strip) return;
     strip.classList.remove(
@@ -1502,9 +1585,20 @@
     if (badge) badge.textContent = rem > 0 ? String(rem) : '✓';
 
     card.classList.add('firing-ship-card--active');
-    card.classList.remove('firing-ship-card--recoil');
-    void card.offsetWidth;
-    card.classList.add('firing-ship-card--recoil');
+    if (typeof card.animate === 'function') {
+      card.animate(
+        [
+          { transform: 'translate3d(0, 0, 0) scale(1)' },
+          { transform: 'translate3d(0, 5px, 0) scale(0.95)', offset: 0.35 },
+          { transform: 'translate3d(0, 0, 0) scale(1)' }
+        ],
+        { duration: 150, easing: 'ease-out' }
+      );
+    } else {
+      card.classList.remove('firing-ship-card--recoil');
+      void card.offsetWidth;
+      card.classList.add('firing-ship-card--recoil');
+    }
     if (rem === 0) {
       setTimeout(() => {
         card.classList.remove('firing-ship-card--active');
@@ -1567,6 +1661,14 @@
       };
     });
 
+    // Pause ambient ocean canvas redraws during active barrage so Android Skia GPU focuses 100% on shells
+    if (seaFX && typeof seaFX.setPaused === 'function') {
+      seaFX.setPaused(true);
+    }
+
+    let resolvedImpacts = 0;
+    const totalBarrageShots = salvo.shots.length;
+
     const res = await cannonFX.playSalvoAnimation({
       originX: origin.originX,
       originY: origin.originY,
@@ -1580,7 +1682,7 @@
         if (gen !== matchGeneration) return;
         const shot = salvo.shots[index];
         if (shot) {
-          markShipCardFired(shot.shooterShipId, index + 1, salvo.shots.length);
+          markShipCardFired(shot.shooterShipId, index + 1, totalBarrageShots);
         }
       },
       onShotImpact(index) {
@@ -1588,20 +1690,27 @@
         const resolved = game.resolveSalvoShot(index);
         if (!resolved) return;
 
-        renderPegsForPlayer(defenderId);
-        renderPlotsForPlayer(defenderId);
+        // O(1) single-cell peg + plot pin + counter update (zero 400-cell DOM scans inside rAF!)
+        renderSinglePeg(defenderId, resolved.row, resolved.col, Boolean(resolved.fullSunkShip));
+        removeSinglePlotPin(defenderId, resolved.row, resolved.col);
+        resolvedImpacts += 1;
+        els.salvoPlotPill.textContent = `Impact ${resolvedImpacts} / ${totalBarrageShots}`;
+        els.mobilePlotPill.textContent = `${resolvedImpacts}/${totalBarrageShots}`;
 
         if (resolved.isHit) {
           triggerPanelShake(els.seaPanels[defenderId]);
         }
 
         if (resolved.fullSunkShip) {
+          // Upgrade only the 2-10 cells of the newly sunk vessel to taller sunk flames
+          const sunkCells = resolved.fullSunkShip.cells || [];
+          for (let ci = 0; ci < sunkCells.length; ci++) {
+            renderSinglePeg(defenderId, sunkCells[ci].row, sunkCells[ci].col, true);
+          }
           renderShipsForPlayer(defenderId);
           renderFleetSidebar(defenderId);
           showSunkPopup(resolved.fullSunkShip, defenderId, attackerId);
         }
-
-        renderSalvoControls();
       }
     });
 
@@ -2435,11 +2544,13 @@
       syncViewportHeight();
       cannonFX.resize();
       if (seaFX) seaFX.resize();
+      if (fireFX) fireFX.resize();
     });
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', () => {
         syncViewportHeight();
         if (seaFX) seaFX.resize();
+        if (fireFX) fireFX.resize();
       });
     }
     if (mobilePortraitMQ && typeof mobilePortraitMQ.addEventListener === 'function') {
@@ -2447,11 +2558,13 @@
         syncSetupCollapsibles();
         renderAll();
         if (seaFX) seaFX.resize();
+        if (fireFX) fireFX.resize();
       });
     }
   }
 
   let seaFX = null;
+  let fireFX = null;
 
   /* ========================================================================
      6. Bootstrap & Offline PWA Service Worker Registration
@@ -2459,6 +2572,9 @@
 
   function init() {
     if (els.appVersion) els.appVersion.textContent = APP_VERSION;
+    if (cannonFX && typeof cannonFX.isLowPowerMode === 'function' && cannonFX.isLowPowerMode()) {
+      document.body.classList.add('perf-lite');
+    }
     syncViewportHeight();
     buildBoardDOM(1);
     buildBoardDOM(2);
@@ -2467,6 +2583,9 @@
     if (SalvoSeaFX && typeof SalvoSeaFX.createSeaAmbientController === 'function') {
       seaFX = SalvoSeaFX.createSeaAmbientController([els.seaFxCanvases[1], els.seaFxCanvases[2]]);
       seaFX.start();
+    }
+    if (SalvoSeaFX && typeof SalvoSeaFX.createFireAtlasController === 'function') {
+      fireFX = SalvoSeaFX.createFireAtlasController([els.fireFxCanvases[1], els.fireFxCanvases[2]]);
     }
 
     // Restore shared theme & fleet era preferences without forcing localStorage write

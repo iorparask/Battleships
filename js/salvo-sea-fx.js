@@ -1,25 +1,42 @@
 (function (global) {
   'use strict';
 
+  function detectLowPowerDevice() {
+    try {
+      const nav = global.navigator || {};
+      const mem = Number(nav.deviceMemory || 0);
+      const cores = Number(nav.hardwareConcurrency || 0);
+      const isCoarse =
+        typeof global.matchMedia === 'function' &&
+        global.matchMedia('(pointer: coarse)').matches;
+      if ((mem > 0 && mem <= 4) || (cores > 0 && cores <= 4)) return true;
+      if (isCoarse && (global.devicePixelRatio || 1) >= 2 && cores > 0 && cores <= 6) return true;
+    } catch (_) {}
+    return false;
+  }
+
   /**
    * Living photorealistic ocean FX renderer for New Battleships (20x20 Salvo).
    * Renders strictly beneath ships, pegs, and plot pins (completely independent of shipGrid):
-   *  1. 4-5 distinct localized curling ocean waves (1-2 grid squares wide) at random positions
+   *  1. Up to 5 distinct localized curling ocean waves (1-2 grid squares wide) via pure GPU translate3d
    *  2. 2-3 bobbing maritime navigation buoys with blinking beacons & concentric water ripples
    *  3. Occasional richly shaded breaching dolphins & surfacing whales with water mist spouts
    */
   function createSeaAmbientController(canvases) {
     const list = (canvases || []).filter(Boolean);
     if (list.length === 0) {
-      return { resize() {}, start() {}, stop() {} };
+      return { resize() {}, start() {}, stop() {}, setPaused() {}, setStyle() {}, getStyle() { return 'classic'; } };
     }
 
+    const lowPower = detectLowPowerDevice();
     let rafId = null;
     let running = false;
+    let paused = false;
     let lastFrameTime = 0;
     let eraStyle = 'classic'; // 'classic' (19th C. wooden/brass buoys) | 'modern' (steel LED buoys)
 
-    const MAX_ACTIVE_WAVES = 5;
+    const MAX_ACTIVE_WAVES = lowPower ? 3 : 5;
+    const FRAME_STEP_MS = lowPower ? 55 : 38;
     const WAVE_VARIANTS = ['assets/wave.gif', 'assets/wave-2.gif', 'assets/wave-3.gif'];
 
     function createIdleWaveSlot(slotIndex, el) {
@@ -79,6 +96,8 @@
           slot.el.dataset.slotSrc = `${variant}?slot=${slot.slotIndex}`;
           slot.el.src = slot.el.dataset.slotSrc;
         }
+        // Set width strictly ONCE on spawn (never inside per-frame loop -> zero layout thrashing!)
+        slot.el.style.width = `${slot.wPct.toFixed(2)}%`;
         slot.el.style.opacity = '0';
       }
     }
@@ -136,13 +155,13 @@
         if (!wv.el) continue;
         const p = wv.age / wv.maxLife;
         const env = Math.sin(p * Math.PI);
-        const curX = wv.xPct + wv.driftXPct * p;
-        const curY = wv.yPct + wv.driftYPct * p;
-        wv.el.style.left = `${curX.toFixed(2)}%`;
-        wv.el.style.top = `${curY.toFixed(2)}%`;
-        wv.el.style.width = `${wv.wPct.toFixed(2)}%`;
+        const curXPx = (wv.xPct + wv.driftXPct * p) * 0.01 * sea.w;
+        const curYPx = (wv.yPct + wv.driftYPct * p) * 0.01 * sea.h;
+        // Compositor-only transform + opacity (zero CSS left/top/width layout recalculations!)
         wv.el.style.opacity = (env * wv.peakOpacity).toFixed(3);
-        wv.el.style.transform = `translate(-50%, -50%) scaleX(${wv.flip}) rotate(${wv.tiltDeg.toFixed(1)}deg)`;
+        wv.el.style.transform =
+          `translate3d(${curXPx.toFixed(1)}px, ${curYPx.toFixed(1)}px, 0) ` +
+          `translate(-50%, -50%) scaleX(${wv.flip}) rotate(${wv.tiltDeg.toFixed(1)}deg)`;
       }
 
       // Independent random-interval wave spawner (strictly capped at MAX_ACTIVE_WAVES = 5 per sea)
@@ -212,7 +231,7 @@
         ? sea.canvas.parentElement.getBoundingClientRect()
         : { width: 0, height: 0 };
       if (rect.width <= 4 || rect.height <= 4) return;
-      const dpr = Math.min(global.devicePixelRatio || 1, 2);
+      const dpr = lowPower ? 1 : Math.min(global.devicePixelRatio || 1, 1.5);
       const w = Math.round(rect.width);
       const h = Math.round(rect.height);
       if (sea.w === w && sea.h === h && sea.dpr === dpr) return;
@@ -851,8 +870,13 @@
 
     function tick(now) {
       if (!running) return;
+      if (paused) {
+        lastFrameTime = now;
+        rafId = null;
+        return;
+      }
       const dtMs = now - lastFrameTime;
-      if (dtMs >= 38) {
+      if (dtMs >= FRAME_STEP_MS) {
         lastFrameTime = now;
         const clampedDt = Math.min(120, dtMs);
         const elapsedMs = now - originTime;
@@ -865,12 +889,24 @@
       rafId = global.requestAnimationFrame(tick);
     }
 
+    function setPaused(flag) {
+      const next = Boolean(flag);
+      if (next === paused) return;
+      paused = next;
+      if (!paused && running && rafId === null) {
+        lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        rafId = global.requestAnimationFrame(tick);
+      }
+    }
+
     function start() {
       if (running) return;
       running = true;
       resize();
       lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      rafId = global.requestAnimationFrame(tick);
+      if (!paused) {
+        rafId = global.requestAnimationFrame(tick);
+      }
     }
 
     function stop() {
@@ -890,11 +926,195 @@
       return eraStyle;
     }
 
-    return { resize, start, stop, setStyle, getStyle };
+    return { resize, start, stop, setPaused, setStyle, getStyle };
+  }
+
+  /**
+   * Single-canvas RGBA fire sprite-atlas renderer for Salvo 20x20.
+   * Replaces up to 33 simultaneous animated WebP DOM <img> decoders with ONE
+   * pre-decoded 16-frame WebP atlas blitted via Canvas2D drawImage at ~18 FPS,
+   * automatically sleeping completely (0 rAF overhead) whenever no cells are burning!
+   */
+  function createFireAtlasController(canvases) {
+    const list = (canvases || []).filter(Boolean);
+    const noop = { resize() {}, setFlames() {}, addFlame() {}, clearFlames() {}, stop() {}, getFlameCount() { return 0; } };
+    if (list.length === 0) return noop;
+
+    const lowPower = detectLowPowerDevice();
+    const NUM_FRAMES = 16;
+    const FRAME_MS = lowPower ? 66 : 55; // ~15-18 FPS smooth volumetric fire flicker
+
+    let atlasImg = null;
+    let atlasReady = false;
+    let frameW = 64;
+    let frameH = 73;
+
+    const boards = {
+      1: list[0] ? { canvas: list[0], ctx: list[0].getContext('2d'), w: 0, h: 0, dpr: 1, flames: new Map() } : null,
+      2: list[1] ? { canvas: list[1], ctx: list[1].getContext('2d'), w: 0, h: 0, dpr: 1, flames: new Map() } : null
+    };
+
+    let rafId = null;
+    let lastDrawTime = 0;
+    const originTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+
+    function totalFlameCount() {
+      return (boards[1] ? boards[1].flames.size : 0) + (boards[2] ? boards[2].flames.size : 0);
+    }
+
+    function resizeBoard(b) {
+      if (!b || !b.canvas) return;
+      const rect = b.canvas.parentElement
+        ? b.canvas.parentElement.getBoundingClientRect()
+        : { width: 0, height: 0 };
+      if (rect.width <= 4 || rect.height <= 4) return;
+      const dpr = lowPower ? 1 : Math.min(global.devicePixelRatio || 1, 1.5);
+      const w = Math.round(rect.width);
+      const h = Math.round(rect.height);
+      if (b.w === w && b.h === h && b.dpr === dpr) return;
+      b.w = w;
+      b.h = h;
+      b.dpr = dpr;
+      b.canvas.width = Math.floor(w * dpr);
+      b.canvas.height = Math.floor(h * dpr);
+      b.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function resize() {
+      resizeBoard(boards[1]);
+      resizeBoard(boards[2]);
+      if (totalFlameCount() > 0) {
+        drawAll(typeof performance !== 'undefined' ? performance.now() : Date.now());
+      }
+    }
+
+    function drawBoard(b, baseFrame) {
+      if (!b || !b.ctx) return;
+      if (b.w <= 4 || b.h <= 4) {
+        resizeBoard(b);
+        if (b.w <= 4) return;
+      }
+      const ctx = b.ctx;
+      ctx.clearRect(0, 0, b.w, b.h);
+      if (b.flames.size === 0 || !atlasReady || !atlasImg || typeof ctx.drawImage !== 'function') return;
+
+      const cell = b.w / 20;
+      const canDraw = b.canvas.offsetParent !== null;
+      if (!canDraw) return;
+
+      b.flames.forEach((f) => {
+        const fi = (baseFrame + f.phase) & 15;
+        const sx = fi * frameW;
+        const cx = (f.col + 0.5) * cell;
+        const cy = (f.row + 0.5) * cell;
+        const dw = cell * (f.sunk ? 1.0 : 0.9);
+        const dh = cell * (f.sunk ? 1.2 : 1.06);
+        const dx = cx - dw * 0.5;
+        const dy = cy - dh * (f.sunk ? 0.66 : 0.62);
+        ctx.drawImage(atlasImg, sx, 0, frameW, frameH, dx, dy, dw, dh);
+      });
+    }
+
+    function drawAll(now) {
+      const baseFrame = Math.floor((now - originTime) / FRAME_MS) & 15;
+      drawBoard(boards[1], baseFrame);
+      drawBoard(boards[2], baseFrame);
+    }
+
+    if (typeof Image !== 'undefined') {
+      atlasImg = new Image();
+      atlasImg.decoding = 'async';
+      atlasImg.onload = () => {
+        atlasReady = atlasImg.naturalWidth >= NUM_FRAMES && atlasImg.naturalHeight > 0;
+        if (atlasReady) {
+          frameW = atlasImg.naturalWidth / NUM_FRAMES;
+          frameH = atlasImg.naturalHeight;
+          if (totalFlameCount() > 0) {
+            drawAll(typeof performance !== 'undefined' ? performance.now() : Date.now());
+          }
+        }
+      };
+      atlasImg.src = 'assets/fire-atlas.webp';
+    }
+
+    function tick(now) {
+      if (totalFlameCount() === 0) {
+        rafId = null;
+        return;
+      }
+      if (now - lastDrawTime >= FRAME_MS) {
+        lastDrawTime = now;
+        drawAll(now);
+      }
+      rafId = global.requestAnimationFrame(tick);
+    }
+
+    function ensureLoop() {
+      const count = totalFlameCount();
+      if (count > 0 && rafId === null) {
+        lastDrawTime = 0;
+        rafId = global.requestAnimationFrame(tick);
+      } else if (count === 0 && rafId !== null) {
+        global.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    function setFlames(playerId, listOfCells) {
+      const b = boards[playerId];
+      if (!b) return;
+      b.flames.clear();
+      if (Array.isArray(listOfCells)) {
+        for (let i = 0; i < listOfCells.length; i++) {
+          const item = listOfCells[i];
+          const key = `${item.row},${item.col}`;
+          b.flames.set(key, {
+            row: item.row,
+            col: item.col,
+            sunk: Boolean(item.sunk),
+            phase: (item.row * 7 + item.col * 13) & 15
+          });
+        }
+      }
+      if (b.flames.size === 0 && b.ctx && b.w > 0) {
+        b.ctx.clearRect(0, 0, b.w, b.h);
+      } else {
+        drawBoard(b, Math.floor(((typeof performance !== 'undefined' ? performance.now() : Date.now()) - originTime) / FRAME_MS) & 15);
+      }
+      ensureLoop();
+    }
+
+    function addFlame(playerId, row, col, sunk) {
+      const b = boards[playerId];
+      if (!b) return;
+      const key = `${row},${col}`;
+      b.flames.set(key, {
+        row,
+        col,
+        sunk: Boolean(sunk),
+        phase: (row * 7 + col * 13) & 15
+      });
+      drawBoard(b, Math.floor(((typeof performance !== 'undefined' ? performance.now() : Date.now()) - originTime) / FRAME_MS) & 15);
+      ensureLoop();
+    }
+
+    function clearFlames(playerId) {
+      setFlames(playerId, []);
+    }
+
+    function stop() {
+      if (rafId !== null) {
+        global.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    return { resize, setFlames, addFlame, clearFlames, stop, getFlameCount: totalFlameCount };
   }
 
   const SalvoSeaFX = {
-    createSeaAmbientController
+    createSeaAmbientController,
+    createFireAtlasController
   };
 
   global.Battleship = global.Battleship || {};

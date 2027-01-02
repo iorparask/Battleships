@@ -35,13 +35,138 @@
     return a + diff * t;
   }
 
+  function detectLowPowerDevice() {
+    try {
+      const nav = global.navigator || {};
+      const mem = Number(nav.deviceMemory || 0);
+      const cores = Number(nav.hardwareConcurrency || 0);
+      const isCoarse =
+        typeof global.matchMedia === 'function' &&
+        global.matchMedia('(pointer: coarse)').matches;
+      if ((mem > 0 && mem <= 4) || (cores > 0 && cores <= 4)) return true;
+      if (isCoarse && (global.devicePixelRatio || 1) >= 2 && cores > 0 && cores <= 6) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function isCoarseTouchDevice() {
+    try {
+      return (
+        typeof global.matchMedia === 'function' &&
+        global.matchMedia('(pointer: coarse)').matches
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /**
+   * Builds tiny pre-rendered offscreen canvases once so active barrages never call
+   * ctx.createRadialGradient() dozens of times per frame on low-end mobile GPUs.
+   */
+  function buildFxSprites() {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+      return null;
+    }
+    function makeSprite(w, h, painter) {
+      const c = document.createElement('canvas');
+      if (!c || typeof c.getContext !== 'function') return null;
+      c.width = w;
+      c.height = h;
+      const g = c.getContext('2d');
+      if (!g) return null;
+      painter(g, w, h);
+      return c;
+    }
+
+    const classicBall = makeSprite(64, 64, (g, w, h) => {
+      const r = 29;
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const grad = g.createRadialGradient(cx - r * 0.32, cy - r * 0.32, r * 0.1, cx, cy, r);
+      grad.addColorStop(0, '#A5B1BD');
+      grad.addColorStop(0.3, '#3E464F');
+      grad.addColorStop(0.82, '#14191E');
+      grad.addColorStop(1, '#07090B');
+      g.beginPath();
+      g.arc(cx, cy, r, 0, Math.PI * 2);
+      g.fillStyle = grad;
+      g.fill();
+      g.strokeStyle = 'rgba(255, 255, 255, 0.26)';
+      g.lineWidth = 1.6;
+      g.stroke();
+    });
+
+    const fireball = makeSprite(64, 64, (g, w, h) => {
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const r = 30;
+      const grad = g.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
+      grad.addColorStop(0, 'rgba(255, 252, 220, 1)');
+      grad.addColorStop(0.38, 'rgba(255, 165, 40, 0.92)');
+      grad.addColorStop(0.75, 'rgba(217, 43, 43, 0.7)');
+      grad.addColorStop(1, 'rgba(140, 20, 15, 0)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(cx, cy, r, 0, Math.PI * 2);
+      g.fill();
+    });
+
+    const muzzleFlash = makeSprite(96, 48, (g) => {
+      const grad = g.createRadialGradient(34, 24, 2, 42, 24, 46);
+      grad.addColorStop(0, 'rgba(255, 255, 240, 1)');
+      grad.addColorStop(0.4, 'rgba(255, 195, 70, 0.9)');
+      grad.addColorStop(1, 'rgba(255, 90, 20, 0)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.ellipse(42, 24, 44, 20, 0, 0, Math.PI * 2);
+      g.fill();
+    });
+
+    const makeSmoke = (rgb) =>
+      makeSprite(48, 48, (g, w, h) => {
+        const cx = w * 0.5;
+        const cy = h * 0.5;
+        const grad = g.createRadialGradient(cx, cy, 4, cx, cy, 22);
+        grad.addColorStop(0, `rgba(${rgb}, 1)`);
+        grad.addColorStop(0.65, `rgba(${rgb}, 0.85)`);
+        grad.addColorStop(1, `rgba(${rgb}, 0)`);
+        g.fillStyle = grad;
+        g.beginPath();
+        g.arc(cx, cy, 22, 0, Math.PI * 2);
+        g.fill();
+      });
+
+    if (!classicBall || !fireball || !muzzleFlash) return null;
+    return {
+      classicBall,
+      fireball,
+      muzzleFlash,
+      smokeWarm: makeSmoke('245, 236, 218'),
+      smokeCool: makeSmoke('208, 216, 226'),
+      smokeDark: makeSmoke('64, 68, 74'),
+      smokeEmber: makeSmoke('255, 130, 50')
+    };
+  }
+
   function createCannonController(canvas) {
     const ctx = canvas.getContext('2d');
-    let dpr = Math.min(global.devicePixelRatio || 1, 2);
+    const canDrawImage = typeof ctx.drawImage === 'function';
+    const fxSprites = canDrawImage ? buildFxSprites() : null;
+    let lowPowerMode = detectLowPowerDevice();
+    let adaptiveDownshift = false;
+    let dpr = 1;
     let rafId = null;
     let activeResolve = null;
     let cannonStyle = 'classic'; // 'classic' | 'modern'
     let parked = null; // { playerId, getOriginRect, angle, baseSize }
+
+    function getEffectiveDpr() {
+      const raw = global.devicePixelRatio || 1;
+      if (lowPowerMode || adaptiveDownshift) return 1;
+      if (isCoarseTouchDevice()) return Math.min(raw, 1.5);
+      return Math.min(raw, 2);
+    }
 
     function clear() {
       ctx.save();
@@ -62,7 +187,7 @@
     }
 
     function resize() {
-      dpr = Math.min(global.devicePixelRatio || 1, 2);
+      dpr = getEffectiveDpr();
       const w = global.innerWidth;
       const h = global.innerHeight;
       canvas.width = Math.floor(w * dpr);
@@ -71,6 +196,148 @@
       canvas.style.height = `${h}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       renderParked();
+    }
+
+    function setLowPowerMode(flag) {
+      lowPowerMode = Boolean(flag);
+      resize();
+      return lowPowerMode;
+    }
+
+    function isLowPowerMode() {
+      return lowPowerMode || adaptiveDownshift;
+    }
+
+    function drawClassicCannonball(ballX, ballY, ballRadius, heightFactor) {
+      if (fxSprites && fxSprites.classicBall) {
+        const d = ballRadius * 2.08;
+        ctx.drawImage(fxSprites.classicBall, ballX - d * 0.5, ballY - d * 0.5, d, d);
+        return;
+      }
+      const ballGrad = ctx.createRadialGradient(
+        ballX - ballRadius * 0.32,
+        ballY - ballRadius * 0.32,
+        ballRadius * 0.1,
+        ballX,
+        ballY,
+        ballRadius
+      );
+      ballGrad.addColorStop(0, '#A5B1BD');
+      ballGrad.addColorStop(0.3, '#3E464F');
+      ballGrad.addColorStop(0.82, '#14191E');
+      ballGrad.addColorStop(1, '#07090B');
+      ctx.beginPath();
+      ctx.arc(ballX, ballY, ballRadius, 0, Math.PI * 2);
+      ctx.fillStyle = ballGrad;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(255, 255, 255, ${lerp(0.18, 0.34, heightFactor)})`;
+      ctx.lineWidth = lerp(0.9, 1.7, heightFactor);
+      ctx.stroke();
+    }
+
+    function drawParticlesBatch(particles, dt) {
+      let prevAlpha = 1;
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.age += dt * 1000;
+        if (p.age >= p.life) {
+          particles.splice(i, 1);
+          continue;
+        }
+        const progress = p.age / p.life;
+
+        if (p.type === 'flash') {
+          const s = p.size * (1 - progress * 0.35);
+          const alpha = 1 - progress;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          if (fxSprites && fxSprites.muzzleFlash) {
+            ctx.globalAlpha = alpha;
+            ctx.drawImage(fxSprites.muzzleFlash, -s * 0.12, -s * 0.45, s * 1.82, s * 0.9);
+          } else {
+            const grad = ctx.createRadialGradient(s * 0.35, 0, 2, s * 0.45, 0, s);
+            grad.addColorStop(0, `rgba(255, 255, 240, ${alpha})`);
+            grad.addColorStop(0.4, `rgba(255, 195, 70, ${alpha * 0.9})`);
+            grad.addColorStop(1, 'rgba(255, 90, 20, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.ellipse(s * 0.42, 0, s * 0.9, s * 0.42, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+          prevAlpha = 1;
+        } else if (p.type === 'fireball') {
+          const curR = Math.max(1, p.maxR * Math.sin(progress * Math.PI * 0.85));
+          const alpha = 1 - progress;
+          if (fxSprites && fxSprites.fireball) {
+            ctx.globalAlpha = alpha;
+            prevAlpha = alpha;
+            ctx.drawImage(fxSprites.fireball, p.x - curR, p.y - curR, curR * 2, curR * 2);
+          } else {
+            if (prevAlpha !== 1) {
+              ctx.globalAlpha = 1;
+              prevAlpha = 1;
+            }
+            const grad = ctx.createRadialGradient(p.x, p.y, curR * 0.1, p.x, p.y, curR);
+            grad.addColorStop(0, `rgba(255, 252, 220, ${alpha})`);
+            grad.addColorStop(0.38, `rgba(255, 165, 40, ${alpha * 0.92})`);
+            grad.addColorStop(0.75, `rgba(217, 43, 43, ${alpha * 0.7})`);
+            grad.addColorStop(1, 'rgba(140, 20, 15, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, curR, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (p.type === 'smoke') {
+          const dragPow = Math.pow(p.drag, dt * 60);
+          p.vx *= dragPow;
+          p.vy = p.vy * dragPow + p.gravity * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          const r = p.r + p.grow * progress;
+          const a = p.alpha * (1 - progress);
+          const smSprite =
+            fxSprites &&
+            (p.color === '64, 68, 74'
+              ? fxSprites.smokeDark
+              : p.color === '255, 130, 50'
+                ? fxSprites.smokeEmber
+                : p.color === '245, 232, 210' || p.color === '245, 238, 220'
+                  ? fxSprites.smokeWarm
+                  : fxSprites.smokeCool);
+          if (smSprite) {
+            ctx.globalAlpha = a;
+            prevAlpha = a;
+            ctx.drawImage(smSprite, p.x - r, p.y - r, r * 2, r * 2);
+          } else {
+            if (prevAlpha !== 1) {
+              ctx.globalAlpha = 1;
+              prevAlpha = 1;
+            }
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(${p.color}, ${a})`;
+            ctx.fill();
+          }
+        } else if (p.type === 'spark' || p.type === 'droplet') {
+          const dragPow = Math.pow(p.drag, dt * 60);
+          p.vx *= dragPow;
+          p.vy += p.gravity * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          const alpha = 1 - progress;
+          ctx.globalAlpha = alpha;
+          prevAlpha = alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * (1 - progress * 0.45), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      if (prevAlpha !== 1) {
+        ctx.globalAlpha = 1;
+      }
     }
 
     resize();
@@ -1046,91 +1313,12 @@
             if (cannonStyle === 'modern') {
               drawModernProjectile(ballX, ballY, targetAngle, ballRadius, heightFactor);
             } else {
-              const ballGrad = ctx.createRadialGradient(
-                ballX - ballRadius * 0.32,
-                ballY - ballRadius * 0.32,
-                ballRadius * 0.1,
-                ballX,
-                ballY,
-                ballRadius
-              );
-              ballGrad.addColorStop(0, '#A5B1BD');
-              ballGrad.addColorStop(0.3, '#3E464F');
-              ballGrad.addColorStop(0.82, '#14191E');
-              ballGrad.addColorStop(1, '#07090B');
-
-              ctx.beginPath();
-              ctx.arc(ballX, ballY, ballRadius, 0, Math.PI * 2);
-              ctx.fillStyle = ballGrad;
-              ctx.fill();
-              ctx.strokeStyle = `rgba(255, 255, 255, ${lerp(0.18, 0.34, heightFactor)})`;
-              ctx.lineWidth = lerp(1, 2, heightFactor);
-              ctx.stroke();
+              drawClassicCannonball(ballX, ballY, ballRadius, heightFactor);
             }
           }
 
-          // 7. Update & draw particles (flash, fireball, smoke, sparks, water droplets)
-          for (let i = particles.length - 1; i >= 0; i--) {
-            const p = particles[i];
-            p.age += dt * 1000;
-            if (p.age >= p.life) {
-              particles.splice(i, 1);
-              continue;
-            }
-            const progress = p.age / p.life;
-
-            if (p.type === 'flash') {
-              ctx.save();
-              ctx.translate(p.x, p.y);
-              ctx.rotate(p.angle);
-              const s = p.size * (1 - progress * 0.35);
-              const grad = ctx.createRadialGradient(s * 0.35, 0, 2, s * 0.45, 0, s);
-              grad.addColorStop(0, `rgba(255, 255, 240, ${1 - progress})`);
-              grad.addColorStop(0.4, `rgba(255, 195, 70, ${(1 - progress) * 0.9})`);
-              grad.addColorStop(1, 'rgba(255, 90, 20, 0)');
-              ctx.fillStyle = grad;
-              ctx.beginPath();
-              ctx.ellipse(s * 0.42, 0, s * 0.9, s * 0.42, 0, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.restore();
-            } else if (p.type === 'fireball') {
-              const curR = p.maxR * Math.sin(progress * Math.PI * 0.85);
-              const alpha = 1 - progress;
-              const grad = ctx.createRadialGradient(p.x, p.y, curR * 0.1, p.x, p.y, Math.max(1, curR));
-              grad.addColorStop(0, `rgba(255, 252, 220, ${alpha})`);
-              grad.addColorStop(0.38, `rgba(255, 165, 40, ${alpha * 0.92})`);
-              grad.addColorStop(0.75, `rgba(217, 43, 43, ${alpha * 0.7})`);
-              grad.addColorStop(1, 'rgba(140, 20, 15, 0)');
-              ctx.fillStyle = grad;
-              ctx.beginPath();
-              ctx.arc(p.x, p.y, Math.max(1, curR), 0, Math.PI * 2);
-              ctx.fill();
-            } else if (p.type === 'smoke') {
-              p.vx *= Math.pow(p.drag, dt * 60);
-              p.vy = p.vy * Math.pow(p.drag, dt * 60) + p.gravity * dt;
-              p.x += p.vx * dt;
-              p.y += p.vy * dt;
-              const r = p.r + p.grow * progress;
-              const a = p.alpha * (1 - progress);
-              ctx.beginPath();
-              ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-              ctx.fillStyle = `rgba(${p.color}, ${a})`;
-              ctx.fill();
-            } else if (p.type === 'spark' || p.type === 'droplet') {
-              p.vx *= Math.pow(p.drag, dt * 60);
-              p.vy += p.gravity * dt;
-              p.x += p.vx * dt;
-              p.y += p.vy * dt;
-              const alpha = 1 - progress;
-              ctx.save();
-              ctx.globalAlpha = alpha;
-              ctx.fillStyle = p.color;
-              ctx.beginPath();
-              ctx.arc(p.x, p.y, p.r * (1 - progress * 0.45), 0, Math.PI * 2);
-              ctx.fill();
-              ctx.restore();
-            }
-          }
+          // 7. Update & draw particles using pre-rendered offscreen sprite cache (zero per-frame gradient GC)
+          drawParticlesBatch(particles, dt);
 
           if (elapsed < T_DONE || particles.length > 0 || rings.length > 0) {
             rafId = global.requestAnimationFrame(frame);
@@ -1246,8 +1434,14 @@
       const particles = [];
       const rings = [];
       let lastLaunchElapsed = -999;
+      let slowFrameStreak = 0;
+
+      function getParticleBudget() {
+        return lowPowerMode || adaptiveDownshift ? 56 : 150;
+      }
 
       function spawnQuickMuzzle(shot) {
+        const lite = lowPowerMode || adaptiveDownshift;
         particles.push({
           type: 'flash',
           x: shot.muzzleX,
@@ -1258,7 +1452,9 @@
           size: baseSize * 0.34
         });
 
-        for (let i = 0; i < 5; i++) {
+        const smokeCount = lite ? 2 : 5;
+        const maxP = getParticleBudget();
+        for (let i = 0; i < smokeCount && particles.length < maxP; i++) {
           const spread = (Math.random() - 0.5) * 0.9;
           const speed = (55 + Math.random() * 140) * fxScale;
           const a = shot.angle + spread;
@@ -1282,6 +1478,7 @@
 
       function spawnSalvoHit(shot) {
         const sunk = shot.isSunk;
+        const lite = lowPowerMode || adaptiveDownshift;
         particles.push({
           type: 'fireball',
           x: shot.targetX,
@@ -1302,8 +1499,9 @@
           lineWidth: sunk ? 4.2 : 2.8
         });
 
-        const sparks = sunk ? 18 : 9;
-        for (let i = 0; i < sparks; i++) {
+        const sparks = lite ? (sunk ? 8 : 4) : sunk ? 18 : 9;
+        const maxP = getParticleBudget();
+        for (let i = 0; i < sparks && particles.length < maxP; i++) {
           const a = Math.random() * Math.PI * 2;
           const speed = (65 + Math.random() * (sunk ? 195 : 135)) * fxScale;
           particles.push({
@@ -1323,6 +1521,7 @@
       }
 
       function spawnSalvoMiss(shot) {
+        const lite = lowPowerMode || adaptiveDownshift;
         rings.push({
           x: shot.targetX,
           y: shot.targetY,
@@ -1334,7 +1533,9 @@
           lineWidth: 2.5
         });
 
-        for (let i = 0; i < 8; i++) {
+        const drops = lite ? 4 : 8;
+        const maxP = getParticleBudget();
+        for (let i = 0; i < drops && particles.length < maxP; i++) {
           particles.push({
             type: 'droplet',
             x: shot.targetX + (Math.random() - 0.5) * 6,
@@ -1357,10 +1558,24 @@
         let prevTime = startTime;
 
         function frame(now) {
-          const dt = Math.min(0.05, (now - prevTime) / 1000);
+          const rawDeltaMs = now - prevTime;
+          const dt = Math.min(0.05, rawDeltaMs / 1000);
           prevTime = now;
           const elapsed = now - startTime;
           const audio = AudioFX();
+
+          // Auto-adapt on budget phones if sustained frame time exceeds ~34ms (< 29 FPS)
+          if (!adaptiveDownshift && elapsed > 200) {
+            if (rawDeltaMs > 34) {
+              slowFrameStreak += 1;
+              if (slowFrameStreak >= 6) {
+                adaptiveDownshift = true;
+                if (dpr > 1) resize();
+              }
+            } else {
+              slowFrameStreak = 0;
+            }
+          }
 
           clear();
 
@@ -1492,8 +1707,9 @@
             ctx.fill();
             ctx.restore();
 
-            // Light contrail puff
-            if (elapsed - shot.lastTrailAt >= 52) {
+            // Light contrail puff (throttled automatically on low-power phones)
+            const trailStep = lowPowerMode || adaptiveDownshift ? 96 : 52;
+            if (elapsed - shot.lastTrailAt >= trailStep && particles.length < getParticleBudget()) {
               shot.lastTrailAt = elapsed;
               particles.push({
                 type: 'smoke',
@@ -1516,90 +1732,12 @@
             if (cannonStyle === 'modern') {
               drawModernProjectile(ballX, ballY, shot.angle, ballRadius, heightFactor);
             } else {
-              const ballGrad = ctx.createRadialGradient(
-                ballX - ballRadius * 0.32,
-                ballY - ballRadius * 0.32,
-                ballRadius * 0.1,
-                ballX,
-                ballY,
-                ballRadius
-              );
-              ballGrad.addColorStop(0, '#A5B1BD');
-              ballGrad.addColorStop(0.3, '#3E464F');
-              ballGrad.addColorStop(0.82, '#14191E');
-              ballGrad.addColorStop(1, '#07090B');
-              ctx.beginPath();
-              ctx.arc(ballX, ballY, ballRadius, 0, Math.PI * 2);
-              ctx.fillStyle = ballGrad;
-              ctx.fill();
-              ctx.strokeStyle = `rgba(255, 255, 255, ${lerp(0.18, 0.34, heightFactor)})`;
-              ctx.lineWidth = lerp(0.9, 1.7, heightFactor);
-              ctx.stroke();
+              drawClassicCannonball(ballX, ballY, ballRadius, heightFactor);
             }
           }
 
-          // 5. Particles
-          for (let i = particles.length - 1; i >= 0; i--) {
-            const p = particles[i];
-            p.age += dt * 1000;
-            if (p.age >= p.life) {
-              particles.splice(i, 1);
-              continue;
-            }
-            const progress = p.age / p.life;
-
-            if (p.type === 'flash') {
-              ctx.save();
-              ctx.translate(p.x, p.y);
-              ctx.rotate(p.angle);
-              const s = p.size * (1 - progress * 0.35);
-              const grad = ctx.createRadialGradient(s * 0.35, 0, 2, s * 0.45, 0, s);
-              grad.addColorStop(0, `rgba(255, 255, 240, ${1 - progress})`);
-              grad.addColorStop(0.4, `rgba(255, 195, 70, ${(1 - progress) * 0.9})`);
-              grad.addColorStop(1, 'rgba(255, 90, 20, 0)');
-              ctx.fillStyle = grad;
-              ctx.beginPath();
-              ctx.ellipse(s * 0.42, 0, s * 0.9, s * 0.42, 0, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.restore();
-            } else if (p.type === 'fireball') {
-              const curR = p.maxR * Math.sin(progress * Math.PI * 0.85);
-              const alpha = 1 - progress;
-              const grad = ctx.createRadialGradient(p.x, p.y, curR * 0.1, p.x, p.y, Math.max(1, curR));
-              grad.addColorStop(0, `rgba(255, 252, 220, ${alpha})`);
-              grad.addColorStop(0.38, `rgba(255, 165, 40, ${alpha * 0.92})`);
-              grad.addColorStop(0.75, `rgba(217, 43, 43, ${alpha * 0.7})`);
-              grad.addColorStop(1, 'rgba(140, 20, 15, 0)');
-              ctx.fillStyle = grad;
-              ctx.beginPath();
-              ctx.arc(p.x, p.y, Math.max(1, curR), 0, Math.PI * 2);
-              ctx.fill();
-            } else if (p.type === 'smoke') {
-              p.vx *= Math.pow(p.drag, dt * 60);
-              p.vy = p.vy * Math.pow(p.drag, dt * 60) + p.gravity * dt;
-              p.x += p.vx * dt;
-              p.y += p.vy * dt;
-              const r = p.r + p.grow * progress;
-              const a = p.alpha * (1 - progress);
-              ctx.beginPath();
-              ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-              ctx.fillStyle = `rgba(${p.color}, ${a})`;
-              ctx.fill();
-            } else if (p.type === 'spark' || p.type === 'droplet') {
-              p.vx *= Math.pow(p.drag, dt * 60);
-              p.vy += p.gravity * dt;
-              p.x += p.vx * dt;
-              p.y += p.vy * dt;
-              const alpha = 1 - progress;
-              ctx.save();
-              ctx.globalAlpha = alpha;
-              ctx.fillStyle = p.color;
-              ctx.beginPath();
-              ctx.arc(p.x, p.y, p.r * (1 - progress * 0.45), 0, Math.PI * 2);
-              ctx.fill();
-              ctx.restore();
-            }
-          }
+          // 5. Particles (batched via pre-rendered offscreen sprites, zero per-particle save/restore)
+          drawParticlesBatch(particles, dt);
 
           if (elapsed < T_DONE || particles.length > 0 || rings.length > 0) {
             rafId = global.requestAnimationFrame(frame);
@@ -1620,6 +1758,8 @@
       resize,
       setCannonStyle,
       getCannonStyle,
+      setLowPowerMode,
+      isLowPowerMode,
       aimParkedAt,
       clearParked,
       playShotAnimation,
