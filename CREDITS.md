@@ -42,3 +42,6 @@ Derived from Wikimedia Commons photographs (Public Domain / CC BY-SA):
 - `classic-corvette.png`: Replica galleon *Batavia* (Wikimedia Commons, CC BY-SA)
 - `classic-destroyer.png`: Brigantine *Eye of the Wind* (Wikimedia Commons, CC BY-SA)
 - `classic-patrol.png`: Topsail schooner *Californian* (Wikimedia Commons, CC BY-SA)
+
+## Third-Party JavaScript Libraries (bundled for 100% offline PWA use)
+- `js/vendor/jsqr.min.js`: [jsQR](https://github.com/cozmo/jsQR) v1.4.0 (**Apache-2.0 License**) — pure JavaScript QR code decoder used as an offline camera fallback for 2-device WebRTC pairing on browsers without native `BarcodeDetector` (including iOS Safari and Firefox).

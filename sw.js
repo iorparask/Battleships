@@ -1,4 +1,4 @@
-const CACHE_NAME = 'battleships-cache-20270102.1';
+const CACHE_NAME = 'battleships-cache-20270102.2';
 const ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,10 @@ const ASSETS = [
   './js/sfx-data.js',
   './js/audio.js',
   './js/cannon.js',
+  './js/vendor/jsqr.min.js',
+  './js/qr-lite.js',
+  './js/p2p-rtc.js',
+  './js/p2p-ui.js',
   './js/app.js',
   './js/salvo-rules.js',
   './js/salvo-placement.js',

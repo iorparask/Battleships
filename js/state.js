@@ -11,6 +11,7 @@
     P1_DEPLOY: 'P1_DEPLOY',
     P2_CURTAIN: 'P2_CURTAIN',
     P2_DEPLOY: 'P2_DEPLOY',
+    WAITING_OPPONENT: 'WAITING_OPPONENT',
     BATTLE_TURN: 'BATTLE_TURN',
     CANNON_ANIMATING: 'CANNON_ANIMATING',
     GAME_OVER: 'GAME_OVER'
@@ -44,7 +45,8 @@
     const state = {
       phase: PHASES.TITLE,
       options: {
-        mode: 'pvp', // 'pvp' | 'cpu'
+        mode: 'pvp', // 'pvp' | 'cpu' | 'p2p'
+        localPlayerId: 1, // Used in 'p2p' mode: 1 (Host) | 2 (Guest)
         cpuDifficulty: 'medium', // 'easy' | 'medium' | 'hard'
         allowTouching: true,
         randomFirstPlayer: false,
@@ -68,7 +70,8 @@
 
     function startNewMatch(config) {
       const cfg = config || {};
-      const mode = cfg.mode === 'cpu' ? 'cpu' : 'pvp';
+      const mode = cfg.mode === 'cpu' ? 'cpu' : cfg.mode === 'p2p' ? 'p2p' : 'pvp';
+      const localPlayerId = mode === 'p2p' && cfg.localPlayerId === 2 ? 2 : 1;
       const cpuDifficulty = ['easy', 'medium', 'hard'].includes(cfg.cpuDifficulty)
         ? cfg.cpuDifficulty
         : 'medium';
@@ -82,6 +85,7 @@
           : (cfg.p2Name || 'Player 2').trim() || 'Player 2';
 
       state.options.mode = mode;
+      state.options.localPlayerId = localPlayerId;
       state.options.cpuDifficulty = cpuDifficulty;
       state.options.allowTouching = cfg.allowTouching !== undefined ? Boolean(cfg.allowTouching) : true;
       state.options.randomFirstPlayer = Boolean(cfg.randomFirstPlayer);
@@ -92,17 +96,45 @@
         1: createPlayerState(1, p1Name),
         2: createPlayerState(2, p2Name)
       };
-      state.activePlayer = state.options.randomFirstPlayer
-        ? Math.random() < 0.5
-          ? 1
-          : 2
-        : 1;
+
+      if (mode === 'p2p') {
+        const remoteId = opponentOf(localPlayerId);
+        // Placeholder records keep intact opponent coordinates strictly hidden while tracking sunk ships
+        state.players[remoteId].ships = Rules.FLEET.map((s) => ({
+          shipId: s.id,
+          name: s.name,
+          length: s.length,
+          row: -1,
+          col: -1,
+          orientation: 'H',
+          cells: [],
+          hits: [],
+          sunk: false,
+          hidden: true
+        }));
+      }
+
+      if (cfg.firstPlayer === 1 || cfg.firstPlayer === 2) {
+        state.activePlayer = cfg.firstPlayer;
+      } else {
+        state.activePlayer = state.options.randomFirstPlayer
+          ? Math.random() < 0.5
+            ? 1
+            : 2
+          : 1;
+      }
       state.turnNumber = 1;
       state.winner = null;
       state.pendingShot = null;
       state.history = [];
-      // In vs-CPU mode there is no second human watching, so skip privacy curtains
-      state.phase = mode === 'cpu' ? PHASES.P1_DEPLOY : PHASES.P1_CURTAIN;
+      // Skip privacy curtains in CPU and 2-device P2P modes (each player sees only their own screen)
+      if (mode === 'cpu') {
+        state.phase = PHASES.P1_DEPLOY;
+      } else if (mode === 'p2p') {
+        state.phase = localPlayerId === 1 ? PHASES.P1_DEPLOY : PHASES.P2_DEPLOY;
+      } else {
+        state.phase = PHASES.P1_CURTAIN;
+      }
       return state;
     }
 
@@ -149,7 +181,9 @@
         return shipRecord;
       });
 
-      if (playerId === 1) {
+      if (state.options.mode === 'p2p') {
+        state.phase = PHASES.WAITING_OPPONENT;
+      } else if (playerId === 1) {
         state.phase = state.options.mode === 'cpu' ? PHASES.P2_DEPLOY : PHASES.P2_CURTAIN;
       } else {
         state.phase = PHASES.BATTLE_TURN;
@@ -157,8 +191,32 @@
       return true;
     }
 
+    function startP2PBattle() {
+      if (state.options.mode !== 'p2p') return false;
+      if (state.phase === PHASES.WAITING_OPPONENT) {
+        state.phase = PHASES.BATTLE_TURN;
+        return true;
+      }
+      return false;
+    }
+
     function isCpuMode() {
       return state.options.mode === 'cpu';
+    }
+
+    function isP2PMode() {
+      return state.options.mode === 'p2p';
+    }
+
+    function getLocalPlayerId() {
+      return state.options.mode === 'p2p' ? state.options.localPlayerId : state.activePlayer;
+    }
+
+    function isLocalTurn() {
+      if (state.phase !== PHASES.BATTLE_TURN) return false;
+      if (state.options.mode === 'cpu') return state.activePlayer === 1;
+      if (state.options.mode === 'p2p') return state.activePlayer === state.options.localPlayerId;
+      return true;
     }
 
     function isCpuTurn() {
@@ -246,6 +304,80 @@
     }
 
     /**
+     * P2P mode: attacker applies the remote defender's authoritative shot outcome
+     * without ever knowing surviving enemy ship locations.
+     */
+    function beginRemoteShot(defenderId, remoteResult) {
+      if (!remoteResult || !canFireAt(defenderId, remoteResult.row, remoteResult.col)) return null;
+      const attackerId = state.activePlayer;
+      const defender = state.players[defenderId];
+      const isHit = Boolean(remoteResult.isHit);
+      const sunkInfo = remoteResult.sunkShip || null;
+      const isVictory = Boolean(remoteResult.isVictory);
+
+      if (sunkInfo && sunkInfo.shipId) {
+        const rec = defender.ships.find((s) => s.shipId === sunkInfo.shipId);
+        if (rec) {
+          rec.row = sunkInfo.row;
+          rec.col = sunkInfo.col;
+          rec.orientation = sunkInfo.orientation;
+          rec.cells = (sunkInfo.cells || []).map((c) => ({ row: c.row, col: c.col }));
+          rec.hidden = false;
+        }
+      }
+
+      state.phase = PHASES.CANNON_ANIMATING;
+      state.pendingShot = {
+        turnNumber: state.turnNumber,
+        attackerId,
+        defenderId,
+        row: remoteResult.row,
+        col: remoteResult.col,
+        coord: Rules.coordLabel(remoteResult.row, remoteResult.col),
+        isHit,
+        shipId: sunkInfo ? sunkInfo.shipId : null,
+        sunkShip: sunkInfo
+          ? { shipId: sunkInfo.shipId, name: sunkInfo.name, length: sunkInfo.length }
+          : null,
+        isVictory,
+        isRemoteAuth: true,
+        resolved: false
+      };
+      return { ...state.pendingShot };
+    }
+
+    /**
+     * P2P mode: reveals full enemy ship placements at GAME_OVER once opponent sends REVEAL_FLEET.
+     */
+    function revealRemoteFleet(remotePlayerId, placements) {
+      if (!Array.isArray(placements)) return false;
+      const player = state.players[remotePlayerId];
+      if (!player) return false;
+      const sunkIds = new Set(player.ships.filter((s) => s.sunk).map((s) => s.shipId));
+      player.shipGrid = createEmptyGrid();
+      player.ships = placements.map((p) => {
+        const cells = (p.cells || []).map((c) => ({ row: c.row, col: c.col }));
+        const shipRecord = {
+          shipId: p.shipId,
+          name: p.name,
+          length: p.length,
+          row: p.row,
+          col: p.col,
+          orientation: p.orientation,
+          cells,
+          hits: cells.filter((c) => player.shotsReceived[c.row] && player.shotsReceived[c.row][c.col] === 'hit'),
+          sunk: sunkIds.has(p.shipId),
+          hidden: false
+        };
+        for (let i = 0; i < cells.length; i++) {
+          player.shipGrid[cells[i].row][cells[i].col] = shipRecord.shipId;
+        }
+        return shipRecord;
+      });
+      return true;
+    }
+
+    /**
      * Commits the pending shot at the exact moment the cannonball impacts the square.
      */
     function resolvePendingShot() {
@@ -261,12 +393,24 @@
       let fullSunkShip = null;
       if (shot.isHit) {
         attacker.stats.hits += 1;
-        const ship = defender.ships.find((s) => s.shipId === shot.shipId);
-        ship.hits.push({ row: shot.row, col: shot.col });
-        if (ship.hits.length >= ship.length) {
-          ship.sunk = true;
-          attacker.stats.shipsSunk += 1;
-          fullSunkShip = ship;
+        if (shot.isRemoteAuth) {
+          if (shot.sunkShip && shot.sunkShip.shipId) {
+            const ship = defender.ships.find((s) => s.shipId === shot.sunkShip.shipId);
+            if (ship) {
+              ship.hits = ship.cells.map((c) => ({ row: c.row, col: c.col }));
+              ship.sunk = true;
+              attacker.stats.shipsSunk += 1;
+              fullSunkShip = ship;
+            }
+          }
+        } else {
+          const ship = defender.ships.find((s) => s.shipId === shot.shipId);
+          ship.hits.push({ row: shot.row, col: shot.col });
+          if (ship.hits.length >= ship.length) {
+            ship.sunk = true;
+            attacker.stats.shipsSunk += 1;
+            fullSunkShip = ship;
+          }
         }
       } else {
         attacker.stats.misses += 1;
@@ -349,11 +493,17 @@
       startNewMatch,
       openDeployment,
       lockFleet,
+      startP2PBattle,
       isCpuMode,
       isCpuTurn,
+      isP2PMode,
+      getLocalPlayerId,
+      isLocalTurn,
       getCpuObservation,
       canFireAt,
       beginShot,
+      beginRemoteShot,
+      revealRemoteFleet,
       resolvePendingShot,
       completeTurn,
       setBonusTurnOnHit,

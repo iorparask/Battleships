@@ -220,7 +220,7 @@
   <!-- Title / Match Setup Modal -->
   <div id="title-overlay" class="overlay">
     <div class="modal-card modal-title">
-      <span id="app-version" class="setup-version" title="Version (YYYYMMDD.changeset)">20270102.1</span>
+      <span id="app-version" class="setup-version" title="Version (YYYYMMDD.changeset)">20270102.2</span>
       <div class="title-crest">💥</div>
       <h1 class="modal-heading">NEW BATTLESHIPS</h1>
       <p class="modal-subtitle">20×20 Amiga-Style Salvo Naval Combat (7 Ships • Non-Linear &amp; Diagonals)</p>
@@ -234,11 +234,28 @@
 
         <div class="mode-selector" role="radiogroup" aria-label="Game mode">
           <button type="button" id="btn-mode-pvp" class="mode-btn mode-btn--active" data-mode="pvp" role="radio" aria-checked="true">
-            👥 2 Players (Same Device)
+            👥 Same Device
           </button>
           <button type="button" id="btn-mode-cpu" class="mode-btn" data-mode="cpu" role="radio" aria-checked="false">
-            🤖 1 Player vs CPU
+            🤖 vs CPU
           </button>
+          <button type="button" id="btn-mode-p2p" class="mode-btn" data-mode="p2p" role="radio" aria-checked="false">
+            📡 2 Devices (QR)
+          </button>
+        </div>
+
+        <div id="p2p-role-section" class="p2p-role-picker hidden">
+          <span class="setup-theme-label">2-Device Offline Wi-Fi / Hotspot Pairing</span>
+          <div class="p2p-role-grid" role="radiogroup" aria-label="P2P role">
+            <button type="button" id="btn-p2p-host" class="p2p-role-btn p2p-role-btn--active" data-p2p-role="host" role="radio" aria-checked="true">
+              <strong>📡 Host Match</strong>
+              <small>Set rules &amp; show QR</small>
+            </button>
+            <button type="button" id="btn-p2p-join" class="p2p-role-btn" data-p2p-role="join" role="radio" aria-checked="false">
+              <strong>📷 Join Match</strong>
+              <small>Scan Host’s QR code</small>
+            </button>
+          </div>
         </div>
 
         <div id="cpu-difficulty-section" class="difficulty-picker hidden">
@@ -470,6 +487,10 @@
   <script defer src="js/sfx-data.js"></script>
   <script defer src="js/audio.js"></script>
   <script defer src="js/cannon.js"></script>
+  <script defer src="js/vendor/jsqr.min.js"></script>
+  <script defer src="js/qr-lite.js"></script>
+  <script defer src="js/p2p-rtc.js"></script>
+  <script defer src="js/p2p-ui.js"></script>
   <script defer src="js/salvo-app.js"></script>
 </body>
 </html>

@@ -1,10 +1,10 @@
 (function (global) {
   'use strict';
 
-  const { Rules, Placement, State, AI, ShipsSVG, Audio, CannonFX } = global.Battleship;
+  const { Rules, Placement, State, AI, ShipsSVG, Audio, CannonFX, P2PRTC, P2PUI } = global.Battleship;
   const { PHASES } = State;
 
-  const APP_VERSION = '20270102.1';
+  const APP_VERSION = '20270102.2';
   const THEME_STORAGE_KEY = 'battleships_theme_v2';
   const ERA_STORAGE_KEY = 'battleships_fleet_style';
 
@@ -33,8 +33,14 @@
 
   let activeTheme = 'classic';
   let activeFleetStyle = 'classic'; // 'classic' (19th C. Sail + Cannon) | 'modern' (Steel Fleet + Turret)
-  let selectedMode = 'pvp';
+  let selectedMode = 'pvp'; // 'pvp' | 'cpu' | 'p2p'
+  let selectedP2PRole = 'host'; // 'host' | 'join'
   let selectedDifficulty = 'medium';
+
+  // Serverless 2-Device WebRTC P2P controller & QR pairing modal
+  const p2p = P2PRTC ? P2PRTC.createP2PController() : null;
+  const p2pModal = P2PUI ? P2PUI.createP2PPairingModal({ edition: 'classic' }) : null;
+  let p2pSession = null;
   let activeDraft = null;
   let focusedPlacedShipId = null;
   let hoverCoord = null; // { playerId, row, col }
@@ -158,6 +164,10 @@
     setupForm: document.getElementById('setup-form'),
     btnModePvp: document.getElementById('btn-mode-pvp'),
     btnModeCpu: document.getElementById('btn-mode-cpu'),
+    btnModeP2p: document.getElementById('btn-mode-p2p'),
+    p2pRoleSection: document.getElementById('p2p-role-section'),
+    btnP2pHost: document.getElementById('btn-p2p-host'),
+    btnP2pJoin: document.getElementById('btn-p2p-join'),
     cpuDifficultySection: document.getElementById('cpu-difficulty-section'),
     nameInputsRow: document.getElementById('name-inputs-row'),
     labelP1Name: document.getElementById('label-p1-name'),
@@ -326,19 +336,46 @@
 
   function syncModeUI() {
     const isCpu = selectedMode === 'cpu';
-    els.btnModePvp.classList.toggle('mode-btn--active', !isCpu);
-    els.btnModePvp.setAttribute('aria-checked', String(!isCpu));
+    const isP2p = selectedMode === 'p2p';
+    const isSingleName = isCpu || isP2p;
+    els.btnModePvp.classList.toggle('mode-btn--active', selectedMode === 'pvp');
+    els.btnModePvp.setAttribute('aria-checked', String(selectedMode === 'pvp'));
     els.btnModeCpu.classList.toggle('mode-btn--active', isCpu);
     els.btnModeCpu.setAttribute('aria-checked', String(isCpu));
+    if (els.btnModeP2p) {
+      els.btnModeP2p.classList.toggle('mode-btn--active', isP2p);
+      els.btnModeP2p.setAttribute('aria-checked', String(isP2p));
+    }
 
     els.cpuDifficultySection.classList.toggle('hidden', !isCpu);
-    els.fieldP2Name.classList.toggle('hidden', isCpu);
-    els.nameInputsRow.classList.toggle('name-inputs--single', isCpu);
-    els.labelP1Name.textContent = isCpu ? 'Your Commander Name' : 'Left Sea Commander';
-    els.inputP2Name.required = !isCpu;
-    els.btnStartMatch.textContent = isCpu
-      ? 'Deploy Your Fleet vs CPU →'
-      : 'Start Secret Deployment →';
+    if (els.p2pRoleSection) els.p2pRoleSection.classList.toggle('hidden', !isP2p);
+    els.fieldP2Name.classList.toggle('hidden', isSingleName);
+    els.nameInputsRow.classList.toggle('name-inputs--single', isSingleName);
+    els.labelP1Name.textContent = isSingleName ? 'Your Commander Name' : 'Left Sea Commander';
+    els.inputP2Name.required = !isSingleName;
+
+    if (els.btnP2pHost && els.btnP2pJoin) {
+      const isHost = selectedP2PRole === 'host';
+      els.btnP2pHost.classList.toggle('p2p-role-btn--active', isHost);
+      els.btnP2pHost.setAttribute('aria-checked', String(isHost));
+      els.btnP2pJoin.classList.toggle('p2p-role-btn--active', !isHost);
+      els.btnP2pJoin.setAttribute('aria-checked', String(!isHost));
+    }
+    if (els.detailsGameOptions) {
+      // Guest inherits Host's match rules automatically over P2P
+      els.detailsGameOptions.classList.toggle('hidden', isP2p && selectedP2PRole === 'join');
+    }
+
+    if (isCpu) {
+      els.btnStartMatch.textContent = 'Deploy Your Fleet vs CPU →';
+    } else if (isP2p) {
+      els.btnStartMatch.textContent =
+        selectedP2PRole === 'host'
+          ? '📡 Host Match & Show QR →'
+          : '📷 Join Match & Scan QR →';
+    } else {
+      els.btnStartMatch.textContent = 'Start Secret Deployment →';
+    }
 
     document.querySelectorAll('.diff-btn').forEach((btn) => {
       const active = btn.dataset.diff === selectedDifficulty;
@@ -350,7 +387,9 @@
   function updateRulesSummary() {
     const modeRule = game.isCpuMode()
       ? `vs CPU (${game.state.options.cpuDifficulty.toUpperCase()})`
-      : '2 Players (Same Laptop)';
+      : game.isP2PMode()
+        ? '2 Devices (Wi-Fi P2P)'
+        : '2 Players (Same Laptop)';
     const turnRule = game.state.options.bonusTurnOnHit
       ? 'Play again on Hit (House Rule)'
       : '1 shot per turn (Official Hasbro)';
@@ -967,9 +1006,11 @@
       els.shipDockList.appendChild(item);
     });
 
-    els.btnConfirmFleet.textContent = game.isCpuMode()
-      ? 'Confirm Fleet & Start Battle →'
-      : 'Confirm Fleet & Hide Ships →';
+    els.btnConfirmFleet.textContent = game.isP2PMode()
+      ? 'Confirm Fleet & Lock In →'
+      : game.isCpuMode()
+        ? 'Confirm Fleet & Start Battle →'
+        : 'Confirm Fleet & Hide Ships →';
     els.btnConfirmFleet.disabled = !activeDraft.isComplete();
   }
 
@@ -1050,13 +1091,21 @@
     els.victoryHeading.textContent = `${winner.name} Wins!`;
     els.victorySub.textContent = `All 5 enemy warships sunk in ${game.state.turnNumber} turns. Both fleets are now revealed.`;
 
-    els.victoryStats.innerHTML = [1, 2]
-      .map((pid) => {
-        const p = game.state.players[pid];
-        const acc = game.getAccuracy(pid);
-        const remaining = p.ships.filter((s) => !s.sunk).length;
-        const isWin = pid === winnerId;
-        return `
+    const fairPlayBadge =
+      game.isP2PMode() && p2pSession && p2pSession.commitVerified !== null
+        ? p2pSession.commitVerified
+          ? '<div class="p2p-verify-badge">✓ Opponent fleet verified via SHA-256 commitment</div>'
+          : '<div class="p2p-verify-badge p2p-verify-badge--warn">⚠ Opponent fleet hash mismatch</div>'
+        : '';
+
+    els.victoryStats.innerHTML =
+      [1, 2]
+        .map((pid) => {
+          const p = game.state.players[pid];
+          const acc = game.getAccuracy(pid);
+          const remaining = p.ships.filter((s) => !s.sunk).length;
+          const isWin = pid === winnerId;
+          return `
           <div class="stat-box ${isWin ? 'stat-box--winner' : ''}">
             <h3>${isWin ? '🏆 ' : ''}${p.name}</h3>
             <div class="stat-line"><span>Shots Fired</span><strong>${p.stats.shotsFired}</strong></div>
@@ -1065,8 +1114,8 @@
             <div class="stat-line"><span>Ships Afloat</span><strong>${remaining} / 5</strong></div>
           </div>
         `;
-      })
-      .join('');
+        })
+        .join('') + fairPlayBadge;
   }
 
   function syncMobileCenterBar(badgeText, detailText, showVictoryBtn) {
@@ -1084,8 +1133,10 @@
     const { phase, players, activePlayer } = game.state;
 
     syncViewportLayoutClasses();
-    document.body.classList.toggle('mode-pvp', !game.isCpuMode());
+    document.body.classList.toggle('mode-pvp', game.state.options.mode === 'pvp');
     document.body.classList.toggle('mode-cpu', game.isCpuMode());
+    document.body.classList.toggle('mode-p2p', game.isP2PMode());
+    document.body.classList.toggle('p2p-guest', game.isP2PMode() && game.getLocalPlayerId() === 2);
     document.body.classList.toggle(
       'phase-deploy',
       phase === PHASES.P1_DEPLOY || phase === PHASES.P2_DEPLOY
@@ -1094,7 +1145,8 @@
     document.body.classList.toggle('deploy-p2', phase === PHASES.P2_DEPLOY);
     document.body.classList.toggle(
       'phase-battle',
-      phase === PHASES.BATTLE_TURN ||
+      phase === PHASES.WAITING_OPPONENT ||
+        phase === PHASES.BATTLE_TURN ||
         phase === PHASES.CANNON_ANIMATING ||
         phase === PHASES.GAME_OVER
     );
@@ -1182,19 +1234,43 @@
       return;
     }
 
+    if (phase === PHASES.WAITING_OPPONENT) {
+      const localId = game.getLocalPlayerId();
+      const remoteId = game.opponentOf(localId);
+      renderShipsOnBoard(localId, players[localId].ships, { highlightSunk: false });
+      renderShipsOnBoard(remoteId, [], { highlightSunk: false });
+      els.ghostLayers[1].innerHTML = '';
+      els.ghostLayers[2].innerHTML = '';
+      renderPegsOnBoard(1);
+      renderPegsOnBoard(2);
+      renderFleetStrip(1);
+      renderFleetStrip(2);
+      els.seaBadges[localId].textContent = 'Fleet Locked ✓';
+      els.seaBadges[remoteId].textContent = 'Deploying…';
+      els.turnBanner.classList.add('turn-banner--active');
+      els.turnBadge.textContent = 'WAITING';
+      els.turnInstruction.textContent = `Your fleet is locked — waiting for ${players[remoteId].name} to deploy…`;
+      syncMobileCenterBar('WAITING', `Waiting for ${players[remoteId].name}…`, false);
+      renderTicker();
+      return;
+    }
+
     if (phase === PHASES.BATTLE_TURN || phase === PHASES.CANNON_ANIMATING) {
       const shooterId = activePlayer;
       const targetId = game.opponentOf(shooterId);
       const isCpuMode = game.isCpuMode();
+      const isP2pMode = game.isP2PMode();
+      const localId = game.getLocalPlayerId();
       const cpuThinking = game.isCpuTurn();
+      const waitingRemoteTurn = isP2pMode && shooterId !== localId;
 
-      // In vs-CPU mode, Player 1's own ships stay visible on the Left Sea while CPU's stay hidden until sunk.
-      // In 2-player same-laptop mode, both players' intact ships remain submerged until sunk.
+      // In CPU and P2P modes, your own intact fleet stays visible on your sea while enemy ships stay hidden until sunk.
+      // In same-device PvP mode, both players' intact ships remain submerged until sunk.
       [1, 2].forEach((pid) => {
-        const shipsToShow =
-          isCpuMode && pid === 1
-            ? players[pid].ships
-            : players[pid].ships.filter((s) => s.sunk);
+        const showOwnFleet = (isCpuMode && pid === 1) || (isP2pMode && pid === localId);
+        const shipsToShow = showOwnFleet
+          ? players[pid].ships
+          : players[pid].ships.filter((s) => s.sunk);
         renderShipsOnBoard(pid, shipsToShow, { highlightSunk: true });
         els.ghostLayers[pid].innerHTML = '';
         renderPegsOnBoard(pid);
@@ -1205,12 +1281,17 @@
       els.seaBadges[shooterId].textContent =
         phase === PHASES.CANNON_ANIMATING
           ? 'Firing Cannon!'
-          : cpuThinking
-            ? 'Calculating...'
+          : cpuThinking || waitingRemoteTurn
+            ? 'Aiming…'
             : 'Cannon Ready';
 
       if (phase === PHASES.BATTLE_TURN) {
-        if (cpuThinking) {
+        if (p2pSession && p2pSession.disconnectedMsg) {
+          els.seaBadges[targetId].textContent = 'Offline';
+          els.turnBadge.textContent = 'DISCONNECTED';
+          els.turnInstruction.textContent = `${p2pSession.disconnectedMsg} — click New Match to reconnect.`;
+          syncMobileCenterBar('OFFLINE', p2pSession.disconnectedMsg, false);
+        } else if (cpuThinking) {
           els.seaBadges[targetId].textContent = 'Defending';
           els.turnBanner.classList.add('turn-banner--active');
           const badge = lastTurnWasBonus
@@ -1220,13 +1301,24 @@
           els.turnInstruction.textContent = `${players[shooterId].name} is selecting a target on ${players[targetId].name}'s Sea...`;
           syncMobileCenterBar(badge, 'Calculating shot...', false);
           scheduleCpuTurn();
+        } else if (waitingRemoteTurn) {
+          els.seaBadges[targetId].textContent = 'Your Sea';
+          els.turnBanner.classList.add('turn-banner--active');
+          const badge = lastTurnWasBonus
+            ? `${players[shooterId].name} — Bonus!`
+            : `${players[shooterId].name}'s Turn`;
+          els.turnBadge.textContent = badge;
+          els.turnInstruction.textContent = `Waiting for ${players[shooterId].name} to fire over Wi-Fi…`;
+          syncMobileCenterBar(badge, `Waiting for ${players[shooterId].name}…`, false);
         } else {
           els.seaPanels[targetId].classList.add('sea-panel--targetable');
           els.seaBadges[targetId].textContent = 'Fire Here';
           els.turnBanner.classList.add('turn-banner--active');
           const badge = lastTurnWasBonus
             ? `${players[shooterId].name} — Bonus!`
-            : `${players[shooterId].name}'s Turn`;
+            : isP2pMode
+              ? 'YOUR TURN'
+              : `${players[shooterId].name}'s Turn`;
           const desktopHint = lastTurnWasBonus
             ? `Hit! Shoot again on ${players[targetId].name}'s Sea (${targetId === 2 ? 'Right' : 'Left'})`
             : `Click a square on ${players[targetId].name}'s Sea (${targetId === 2 ? 'Right' : 'Left'})`;
@@ -1249,9 +1341,10 @@
     }
 
     if (phase === PHASES.GAME_OVER) {
-      // Reveal ALL surviving and sunk ships on both seas
+      // Reveal ALL surviving and sunk ships on both seas (skip unrevealed remote placeholders)
       [1, 2].forEach((pid) => {
-        renderShipsOnBoard(pid, players[pid].ships, { highlightSunk: true });
+        const visibleShips = players[pid].ships.filter((s) => !s.hidden && s.cells && s.cells.length > 0);
+        renderShipsOnBoard(pid, visibleShips, { highlightSunk: true });
         els.ghostLayers[pid].innerHTML = '';
         renderPegsOnBoard(pid);
         renderFleetStrip(pid);
@@ -1273,10 +1366,11 @@
 
   /* ---------- Battle Firing & Big Cannon Trigger ---------- */
 
-  async function handleFireShot(defenderId, row, col) {
-    clearAimedTarget();
-    const shot = game.beginShot(defenderId, row, col);
+  async function playResolvedShotAnimation(shot) {
     if (!shot) return;
+    const defenderId = shot.defenderId;
+    const row = shot.row;
+    const col = shot.col;
 
     renderAll();
 
@@ -1293,7 +1387,7 @@
       shot.isHit && !shot.isVictory && game.state.options.bonusTurnOnHit
     );
     const neutralAngle = isMobilePortrait()
-      ? shot.attackerId === 1
+      ? originY > targetY
         ? -Math.PI / 2
         : Math.PI / 2
       : shot.attackerId === 1
@@ -1309,7 +1403,7 @@
       targetY,
       seaWidth: shooterSeaRect.width,
       cellSize: targetCellRect.width,
-      facingDir: shot.attackerId === 1 ? 1 : -1,
+      facingDir: originX <= targetX ? 1 : -1,
       neutralAngle,
       isHit: shot.isHit,
       isSunk: Boolean(shot.sunkShip),
@@ -1363,8 +1457,10 @@
           const defShips = game.state.players[defenderId].ships;
           const sunkShips = defShips.filter((s) => s.sunk);
           const remaining = defShips.length - sunkShips.length;
-          const shipsToShow =
-            game.isCpuMode() && defenderId === 1 ? defShips : sunkShips;
+          const showAllOwn =
+            (game.isCpuMode() && defenderId === 1) ||
+            (game.isP2PMode() && defenderId === game.getLocalPlayerId());
+          const shipsToShow = showAllOwn ? defShips : sunkShips;
           renderShipsOnBoard(defenderId, shipsToShow, {
             highlightSunk: true,
             animateShipId: resolved.fullSunkShip.shipId
@@ -1388,12 +1484,36 @@
 
     if (outcome.phase === PHASES.GAME_OVER) {
       Audio.playVictory();
+      if (game.isP2PMode() && p2p && p2p.isConnected() && p2pSession && p2pSession.localPlacements) {
+        p2p.send({
+          type: 'REVEAL_FLEET',
+          placements: p2pSession.localPlacements,
+          salt: p2pSession.localSalt
+        });
+      }
       setTimeout(() => {
         if (game.state.phase === PHASES.GAME_OVER) {
           els.victoryModal.classList.remove('hidden');
         }
       }, 450);
     }
+  }
+
+  async function handleFireShot(defenderId, row, col) {
+    clearAimedTarget();
+    if (game.isP2PMode()) {
+      if (!game.isLocalTurn() || !p2p || !p2p.isConnected()) return;
+      if (!p2pSession || p2pSession.awaitingResult) return;
+      if (!game.canFireAt(defenderId, row, col)) return;
+      p2pSession.awaitingResult = true;
+      els.turnInstruction.textContent = `Firing at ${Rules.coordLabel(row, col)}…`;
+      p2p.send({ type: 'FIRE', row, col });
+      return;
+    }
+
+    const shot = game.beginShot(defenderId, row, col);
+    if (!shot) return;
+    await playResolvedShotAnimation(shot);
   }
 
   /* ---------- Board Pointer & Drag Event Wiring ---------- */
@@ -1416,7 +1536,7 @@
       // If a cannon is parked on a hit streak, swivel its barrel smoothly toward the hovered target
       if (
         game.state.phase === PHASES.BATTLE_TURN &&
-        !game.isCpuTurn() &&
+        game.isLocalTurn() &&
         playerId === game.opponentOf(game.state.activePlayer)
       ) {
         const rect = cell.getBoundingClientRect();
@@ -1494,10 +1614,10 @@
         return;
       }
 
-      // Battle turn firing click (block human clicks while CPU is taking its turn)
+      // Battle turn firing click (block clicks while CPU or remote P2P opponent is taking their turn)
       if (
         game.state.phase === PHASES.BATTLE_TURN &&
-        !game.isCpuTurn() &&
+        game.isLocalTurn() &&
         game.canFireAt(playerId, row, col)
       ) {
         if (game.state.options.confirmToFire) {
@@ -1743,6 +1863,174 @@
     syncModeUI();
   });
 
+  if (els.btnModeP2p) {
+    els.btnModeP2p.addEventListener('click', () => {
+      selectedMode = 'p2p';
+      syncModeUI();
+    });
+  }
+
+  if (els.btnP2pHost) {
+    els.btnP2pHost.addEventListener('click', () => {
+      selectedP2PRole = 'host';
+      syncModeUI();
+    });
+  }
+
+  if (els.btnP2pJoin) {
+    els.btnP2pJoin.addEventListener('click', () => {
+      selectedP2PRole = 'join';
+      syncModeUI();
+    });
+  }
+
+  function startP2PMatchFromConfig(cfg) {
+    matchGeneration++;
+    cancelCpuTurn();
+    cannonFX.cancel();
+    hideSunkPopup();
+    clearAimedTarget();
+    lastTurnWasBonus = false;
+    els.victoryModal.classList.add('hidden');
+
+    p2pSession.localLocked = false;
+    p2pSession.remoteReady = false;
+    p2pSession.localPlacements = null;
+    p2pSession.localSalt = null;
+    p2pSession.remoteCommitHash = null;
+    p2pSession.commitVerified = null;
+    p2pSession.awaitingResult = false;
+    p2pSession.disconnectedMsg = null;
+
+    game.startNewMatch({
+      mode: 'p2p',
+      localPlayerId: p2pSession.localPlayerId,
+      p1Name: cfg.p1Name,
+      p2Name: cfg.p2Name,
+      allowTouching: cfg.allowTouching,
+      bonusTurnOnHit: cfg.bonusTurnOnHit,
+      confirmToFire: Boolean(els.optConfirmFire && els.optConfirmFire.checked),
+      firstPlayer: cfg.firstPlayer
+    });
+
+    activeDraft = Placement.createPlacementDraft({
+      allowTouching: game.state.options.allowTouching
+    });
+    focusedPlacedShipId = null;
+    hoverCoord = null;
+    renderAll();
+  }
+
+  if (p2p) {
+    p2p.onStateChange((st, detail) => {
+      if (!game.isP2PMode() || !p2pSession) return;
+      if (st === 'disconnected' || st === 'failed') {
+        p2pSession.disconnectedMsg = detail || 'Opponent disconnected';
+        p2pSession.awaitingResult = false;
+        renderAll();
+      }
+    });
+
+    p2p.onMessage((msg) => {
+      if (!p2pSession || !msg || typeof msg.type !== 'string') return;
+
+      if (msg.type === 'MATCH_CONFIG' && p2pSession.role === 'guest') {
+        startP2PMatchFromConfig(msg.config);
+        return;
+      }
+
+      if (msg.type === 'GUEST_HELLO' && p2pSession.role === 'host') {
+        const guestName = (msg.name || 'Player 2').trim() || 'Player 2';
+        p2pSession.hostConfig.p2Name = guestName;
+        p2p.send({ type: 'MATCH_CONFIG', config: p2pSession.hostConfig });
+        startP2PMatchFromConfig(p2pSession.hostConfig);
+        return;
+      }
+
+      if (msg.type === 'FLEET_READY') {
+        p2pSession.remoteReady = true;
+        p2pSession.remoteCommitHash = msg.commitHash || null;
+        if (p2pSession.localLocked && game.state.phase === PHASES.WAITING_OPPONENT) {
+          game.startP2PBattle();
+          Audio.playPlace();
+          renderAll();
+        }
+        return;
+      }
+
+      if (msg.type === 'FIRE' && game.isP2PMode()) {
+        const localId = game.getLocalPlayerId();
+        if (game.state.phase !== PHASES.BATTLE_TURN || game.state.activePlayer === localId) return;
+        const shot = game.beginShot(localId, msg.row, msg.col);
+        if (!shot) return;
+
+        let sunkPayload = null;
+        if (shot.sunkShip) {
+          const full = game.state.players[localId].ships.find((s) => s.shipId === shot.sunkShip.shipId);
+          if (full) {
+            sunkPayload = {
+              shipId: full.shipId,
+              name: full.name,
+              length: full.length,
+              row: full.row,
+              col: full.col,
+              orientation: full.orientation,
+              cells: full.cells.map((c) => ({ row: c.row, col: c.col }))
+            };
+          }
+        }
+        p2p.send({
+          type: 'SHOT_RESULT',
+          row: shot.row,
+          col: shot.col,
+          isHit: shot.isHit,
+          sunkShip: sunkPayload,
+          isVictory: shot.isVictory
+        });
+        playResolvedShotAnimation(shot);
+        return;
+      }
+
+      if (msg.type === 'SHOT_RESULT' && game.isP2PMode()) {
+        p2pSession.awaitingResult = false;
+        const remoteId = p2pSession.remotePlayerId;
+        const shot = game.beginRemoteShot(remoteId, msg);
+        if (shot) {
+          playResolvedShotAnimation(shot);
+        }
+        return;
+      }
+
+      if (msg.type === 'REVEAL_FLEET' && game.isP2PMode()) {
+        const remoteId = p2pSession.remotePlayerId;
+        if (p2pSession.remoteCommitHash && P2PRTC) {
+          p2pSession.commitVerified = P2PRTC.verifyFleetCommit(
+            msg.placements,
+            msg.salt,
+            p2pSession.remoteCommitHash
+          );
+        }
+        game.revealRemoteFleet(remoteId, msg.placements);
+        if (game.state.phase === PHASES.GAME_OVER) {
+          renderAll();
+        }
+        return;
+      }
+
+      if (msg.type === 'REMATCH' && game.isP2PMode() && p2pSession.role === 'host') {
+        p2pSession.hostConfig.firstPlayer = els.optRandomFirst.checked
+          ? Math.random() < 0.5
+            ? 1
+            : 2
+          : p2pSession.hostConfig.firstPlayer === 1
+            ? 2
+            : 1;
+        p2p.send({ type: 'MATCH_CONFIG', config: p2pSession.hostConfig });
+        startP2PMatchFromConfig(p2pSession.hostConfig);
+      }
+    });
+  }
+
   document.querySelectorAll('.diff-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       selectedDifficulty = btn.dataset.diff;
@@ -1752,6 +2040,70 @@
 
   els.setupForm.addEventListener('submit', (ev) => {
     ev.preventDefault();
+    if (selectedMode === 'p2p') {
+      if (!p2p || !p2pModal) return;
+      const myName = (els.inputP1Name.value || '').trim() || (selectedP2PRole === 'host' ? 'Player 1' : 'Player 2');
+      if (selectedP2PRole === 'host') {
+        const hostConfig = {
+          p1Name: myName,
+          p2Name: 'Player 2',
+          allowTouching: !els.optNoTouching.checked,
+          bonusTurnOnHit: els.optBonusTurn.checked,
+          firstPlayer: els.optRandomFirst.checked ? (Math.random() < 0.5 ? 1 : 2) : 1
+        };
+        p2pSession = {
+          role: 'host',
+          localPlayerId: 1,
+          remotePlayerId: 2,
+          hostConfig,
+          localLocked: false,
+          remoteReady: false,
+          localPlacements: null,
+          localSalt: null,
+          remoteCommitHash: null,
+          commitVerified: null,
+          awaitingResult: false,
+          disconnectedMsg: null
+        };
+        p2pModal.openHost({
+          p2p,
+          localName: myName,
+          onConnected: ({ peerName }) => {
+            if (peerName) p2pSession.hostConfig.p2Name = peerName;
+          },
+          onCancel: () => {
+            p2pSession = null;
+          }
+        });
+      } else {
+        p2pSession = {
+          role: 'guest',
+          localPlayerId: 2,
+          remotePlayerId: 1,
+          hostConfig: null,
+          localLocked: false,
+          remoteReady: false,
+          localPlacements: null,
+          localSalt: null,
+          remoteCommitHash: null,
+          commitVerified: null,
+          awaitingResult: false,
+          disconnectedMsg: null
+        };
+        p2pModal.openJoin({
+          p2p,
+          localName: myName,
+          onConnected: () => {
+            p2p.send({ type: 'GUEST_HELLO', name: myName });
+          },
+          onCancel: () => {
+            p2pSession = null;
+          }
+        });
+      }
+      return;
+    }
+
     matchGeneration++;
     cancelCpuTurn();
     cannonFX.cancel();
@@ -1829,6 +2181,21 @@
     const lockedPlacements = activeDraft.getPlacements();
     activeDraft = null;
     hoverCoord = null;
+
+    if (game.isP2PMode() && p2pSession) {
+      game.lockFleet(pid, lockedPlacements);
+      p2pSession.localLocked = true;
+      p2pSession.localPlacements = lockedPlacements;
+      p2pSession.localSalt = P2PRTC ? P2PRTC.randomSalt() : '0';
+      const commitHash = P2PRTC ? P2PRTC.computeFleetCommit(lockedPlacements, p2pSession.localSalt) : '';
+      if (p2p) p2p.send({ type: 'FLEET_READY', commitHash });
+      if (p2pSession.remoteReady) {
+        game.startP2PBattle();
+      }
+      Audio.playPlace();
+      renderAll();
+      return;
+    }
 
     if (game.isCpuMode() && pid === 1) {
       game.lockFleet(1, lockedPlacements);
@@ -1952,7 +2319,7 @@
     if (
       aimedTarget &&
       game.state.phase === PHASES.BATTLE_TURN &&
-      !game.isCpuTurn() &&
+      game.isLocalTurn() &&
       game.canFireAt(aimedTarget.defenderId, aimedTarget.row, aimedTarget.col)
     ) {
       handleFireShot(aimedTarget.defenderId, aimedTarget.row, aimedTarget.col);
@@ -2047,6 +2414,8 @@
     matchGeneration++;
     cancelCpuTurn();
     cannonFX.cancel();
+    if (p2p) p2p.close();
+    p2pSession = null;
     hideSunkPopup();
     clearAimedTarget();
     els.victoryModal.classList.add('hidden');
@@ -2077,7 +2446,26 @@
     }
   });
 
-  els.btnPlayAgain.addEventListener('click', openNewMatchMenu);
+  els.btnPlayAgain.addEventListener('click', () => {
+    // Reuse live Wi-Fi P2P link for instant rematches without re-scanning QR codes!
+    if (game.isP2PMode() && p2p && p2p.isConnected() && p2pSession) {
+      if (p2pSession.role === 'host') {
+        p2pSession.hostConfig.firstPlayer = els.optRandomFirst.checked
+          ? Math.random() < 0.5
+            ? 1
+            : 2
+          : p2pSession.hostConfig.firstPlayer === 1
+            ? 2
+            : 1;
+        p2p.send({ type: 'MATCH_CONFIG', config: p2pSession.hostConfig });
+        startP2PMatchFromConfig(p2pSession.hostConfig);
+      } else {
+        p2p.send({ type: 'REMATCH' });
+      }
+      return;
+    }
+    openNewMatchMenu();
+  });
 
   // Initialize boards and render initial state
   if (els.appVersion) {

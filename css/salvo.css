@@ -1061,8 +1061,8 @@ body.edition-salvo .dock-ship-svg-box {
     order: 1;
   }
 
-  body.edition-salvo.phase-battle.phase-barrage.turn-p2 #lane-1,
-  body.edition-salvo.phase-battle.phase-barrage.turn-p2 #lane-2 {
+  body.edition-salvo.phase-battle.phase-barrage.barrage-from-top #lane-1,
+  body.edition-salvo.phase-battle.phase-barrage.barrage-from-top #lane-2 {
     order: 2;
   }
 
